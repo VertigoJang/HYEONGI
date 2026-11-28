@@ -206,13 +206,17 @@ hyeongi stats                          # 터미널에서 같은 요약 보기
 python3 -m ml.make_dataset --flows "/var/lib/hyeongi/flows/*.csv" --label 0 --out ~/hyeongi-data/benign.csv
 python3 -m ml.make_dataset --pcap ~/hyeongi-data/attack.pcap --attacker-ip <공격자 IP> --out ~/hyeongi-data/attack.csv
 hyeongi train --data ~/hyeongi-data/benign.csv --data ~/hyeongi-data/attack.csv --out ~/hyeongi-data/hyeongi.joblib
-hyeongi eval  --model ~/hyeongi-data/hyeongi.joblib --data <학습에 쓰지 않은 정상 트래픽>.csv --target-fpr 0.01
+hyeongi eval  --model ~/hyeongi-data/hyeongi.joblib --data <학습에 쓰지 않은 정상 트래픽>.csv --target-fpr 0.01 --record ~/hyeongi-data/eval.json
 ```
 
 `eval`은 학습에 쓰지 않은 정상 트래픽으로 오탐률을 측정하고, 목표 오탐률을 만족하는
 임계값을 알려 줍니다. 모델 파일을 `/var/lib/hyeongi/model.joblib`에 두고 설정 파일의
 `ml.threshold`를 바꾼 뒤 `sudo systemctl restart hyeongid`로 데몬을 다시 시작하면
 머신러닝 탐지가 켜집니다.
+
+`train`은 모델 옆에 `hyeongi.joblib.train.json`을 남깁니다. 학습에 쓴 파일마다 sha256과 행
+수가 적혀 있습니다. `eval`에 `--record 파일`을 주면 평가 결과도 모델과 데이터 파일의
+sha256과 함께 남습니다. 오탐률이나 탐지율을 인용할 때는 이 파일을 근거로 삼습니다.
 
 ## 안전장치
 

@@ -2,6 +2,29 @@
 
 ## 3.0.0 (in testing)
 
+**What a number rests on**
+- rc49: training and evaluation leave a record. Until now `ml.train` wrote the model
+  and nothing else, and `ml.eval` only printed: a result could not be traced to the
+  data behind it afterwards.
+  - `ml.train` writes `<model>.train.json`: every data file with its sha256, size and
+    row counts (benign/attack, by network, direction and part), the split, the result
+    on the held-out part, the versions of Python and the libraries, and the sha256 of
+    the model file. The same record is stored inside the model file, there without
+    directories and network names.
+  - `ml.eval --record FILE` keeps a result the same way: the model and every data
+    file with its sha256, the rows counted and left out, the table, the threshold
+    found. Without `--record` it says that the result is not kept.
+  - `ml.eval` reports a data file that the model was trained on (same sha256): its
+    flows are not held out. Only whole files are compared; the same flows in another
+    file are not noticed. A model trained before rc49 has no record, and `ml.eval`
+    says so.
+- `ml.eval` and `ml.fp_report` count the rates on the rows a live detector acts on:
+  a connection starts in the row (`part` start) and this host did not start it. Before,
+  they counted every row not marked "out", later pieces of connections included, which
+  the detector has not judged since rc46. Rows without a `part` count as before.
+  `ml.train` prints how many of its rows are of that kind; what it trains on is unchanged.
+- Tests: 8 more (73); they need pandas, scikit-learn and joblib and are skipped without them.
+
 **Older flow logs, read the new way**
 - rc48: `ml.make_dataset` works out `part` and `dir` again for rows that have no `part`
   (flow logs written before rc46, and PCAPs), with the rules the live detector uses

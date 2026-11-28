@@ -17,13 +17,15 @@ prints, at the operating threshold:
 Datasets made before rc35 have no dst_port/protocol columns; part 1 then shows
 networks only. With a `dir` column (rc37) it also splits false positives into
 inbound (a detector could block the source) and outbound (this host's own
-connections, never blocked).
+connections, never blocked). With a `part` column (rc46) the rows a detector
+acts on are only those in which a connection starts.
 """
 import argparse
 import numpy as np
 import pandas as pd
 import joblib
 from hyeongi.features import FEATURES
+from ml.eval import acted_on
 
 PROTO = {1: "ICMP", 6: "TCP", 17: "UDP", 58: "ICMPv6"}
 SIZE = [("bidirectional_packets", "packets"), ("bidirectional_bytes", "bytes"),
@@ -67,18 +69,22 @@ def main():
     nb, nfp = int(ben.sum()), int(fp.sum())
     print(f"[i] threshold {a.threshold:.2f}: benign {nb}, false positives {nfp} "
           f"({nfp / nb:.2%})" if nb else "[!] no benign flows given")
-    # flows this host started are never acted on: judge on the others
-    act = (df["dir"].fillna("").astype(str) != "out").values if "dir" in df.columns \
-        else np.ones(len(df), bool)
+    # flows this host started are never acted on, and of a connection only the row
+    # in which it starts is judged: count on those rows
+    act = acted_on(df)
     if not act.all():
         nba, nfpa = int((ben & act).sum()), int((fp & act).sum())
-        print(f"    of which a detector could act on (not started by this host): benign {nba}, "
-              f"false positives {nfpa}" + (f" ({nfpa / nba:.2%})" if nba else ""))
+        print(f"    of which a detector could act on (a connection starts in the row, and this host "
+              f"did not start it): benign {nba}, false positives {nfpa}" + (f" ({nfpa / nba:.2%})" if nba else ""))
         if nba and nfpa == 0:
             print(f"    0 of {nba}: with this many flows the true rate is below about "
                   f"{3 / nba:.2%} (95 %, rule of three)")
     if atk.any():
         print(f"    attacks {int(atk.sum())}, caught {int(tp.sum())} ({tp.sum() / atk.sum():.2%})")
+        if not act.all() and (atk & act).any():
+            na, nta = int((atk & act).sum()), int((tp & act).sum())
+            print(f"    of which a detector judges (a connection starts in the row): attacks {na}, "
+                  f"caught {nta} ({nta / na:.2%})")
     if not nfp:
         return
 
@@ -116,7 +122,7 @@ def main():
         small = lambda m: float((df.loc[m, "bidirectional_packets"] <= 3).mean()) if m.any() else 0.0
         fpa, tna = fp & act, tn & act
         print(f"\n  share of flows with <= 3 packets:  TN {small(tna):.1%}   FP {small(fpa):.1%}   "
-              f"TP {small(tp):.1%}" + ("" if act.all() else "   (TN/FP: flows not started by this host)"))
+              f"TP {small(tp):.1%}" + ("" if act.all() else "   (TN/FP: rows a detector could act on)"))
         if not fpa.any() and not act.all():
             print("  -> every false positive was started by this host: none of them could lead to a block.")
         elif small(fpa) > 0.8 and small(tp) > 0.8 and small(tna) < 0.5:

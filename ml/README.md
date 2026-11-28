@@ -75,7 +75,20 @@ model is using "small flow" as the attack signal.
 
 ```bash
 python3 -m ml.train --data benign.csv --data attack.csv --out model.joblib
+python3 -m ml.eval --model model.joblib --data benign-eval.csv --data attack-eval.csv --record eval.json
 ```
+
+**Keep what a number rests on (rc49).** `ml.train` writes `model.joblib.train.json`
+next to the model: every data file with its sha256 and row counts, the split, the
+result on the held-out part and the sha256 of the model file. The record is also
+stored inside the model file (without directories and network names), so
+`ml.eval` can tell when it is given a file the model was trained on; it compares
+whole files only. `ml.eval --record FILE` keeps the result with the sha256 of the
+model and of each data file. Quote a false-positive or detection rate together
+with that file.
+
+`ml.eval` and `ml.fp_report` count on the rows a live detector acts on: a
+connection starts in the row and this host did not start it.
 
 ## 3. Detect live (feeds the shared blocklist)
 

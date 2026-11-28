@@ -2,8 +2,14 @@
 """Train a RandomForest flow classifier on a labelled nfstream dataset.
 
   python3 -m ml.train --data flows.csv --out model.joblib
+
+What the model was trained on is kept: a record (each data file with its sha256
+and row counts, the split, the result on the held-out part) is written to
+<out>.train.json together with the sha256 of the model file, and stored inside
+the model file (there without directories and network names). ml.eval reads it
+from the model to tell when it is given a file the model was trained on.
 """
-import argparse, joblib
+import argparse, joblib, os
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
@@ -11,6 +17,8 @@ from sklearn.model_selection import train_test_split
 from sklearn.metrics import classification_report, confusion_matrix
 import sys
 from hyeongi.features import FEATURES
+from ml import record
+from ml.eval import acted_on
 
 def main():
     ap = argparse.ArgumentParser()
@@ -18,15 +26,26 @@ def main():
     ap.add_argument("--out", default="model.joblib")
     ap.add_argument("--trees", type=int, default=100)
     a = ap.parse_args()
-    df = pd.concat([pd.read_csv(d) for d in a.data], ignore_index=True)
+    frames = [pd.read_csv(d) for d in a.data]
+    rec = record.header("train", a)
+    rec["data"] = [record.describe(d, f) for d, f in zip(a.data, frames)]
+    df = pd.concat(frames, ignore_index=True)
     X = df[FEATURES].fillna(0.0); y = df["label"].astype(int)
     strat = y if y.nunique() > 1 and (y.value_counts().min() >= 2) else None
     if len(df) >= 10 and strat is not None:
         Xtr, Xte, ytr, yte = train_test_split(X, y, test_size=0.3, random_state=42, stratify=strat)
+        rec["split"] = "random rows, 70 % train / 30 % held out, stratified, random_state 42"
     else:
         Xtr, Xte, ytr, yte = X, X, y, y  # tiny smoke dataset
+        rec["split"] = "none: the result below is on the training rows themselves"
     n0 = int((y == 0).sum()); n1 = int((y == 1).sum())
     print(f"[i] dataset: benign={n0} attack={n1}")
+    act = acted_on(df)
+    j0, j1 = int(((y == 0) & act).sum()), int(((y == 1) & act).sum())
+    rec["rows"] = {"benign": n0, "attack": n1, "benign_acted_on": j0, "attack_acted_on": j1}
+    if not act.all():
+        print(f"[i] of these, rows a live detector acts on (a connection starts in the row, and "
+              f"this host did not start it): benign={j0} attack={j1}")
     if n0 == 0 or n1 == 0:
         sys.exit("[!] need both benign (0) and attack (1) flows to train")
     minor = min(n0, n1) / (n0 + n1)
@@ -46,17 +65,28 @@ def main():
     print(f"             pred_benign  pred_attack")
     print(f"  benign     {tn:>10}  {fp:>10}   <- {fp} false positives")
     print(f"  attack     {fn:>10}  {tp:>10}   <- {fn} missed attacks")
+    rec["held_out"] = {"rows": int(len(yte)), "tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp)}
 
     # which features the model leans on (over-reliance on one is a red flag)
     imp = sorted(zip(FEATURES, clf.feature_importances_), key=lambda x: -x[1])[:10]
     print("top features:", ", ".join(f"{f}={w:.2f}" for f, w in imp))
+    rec["trees"] = a.trees
+    rec["features"] = record.features_id(FEATURES)
+    rec["top_features"] = [[f, round(float(w), 4)] for f, w in imp]
 
     if strat is not None and len(df) >= 10:
         print("[i] this split came from the SAME captures. For an honest false-positive "
               "number, run: python3 -m ml.eval --model {} --data <held-out benign>.csv".format(a.out))
 
-    joblib.dump({"clf": clf, "features": FEATURES}, a.out)
+    # inside the model: no directories and no network names, in case the model is passed on
+    inside = dict(rec, args={"trees": a.trees},
+                  data=[dict(x, path=os.path.basename(x["path"]), net=None) for x in rec["data"]])
+    joblib.dump({"clf": clf, "features": FEATURES, "record": inside}, a.out)
     print(f"[+] saved {a.out}")
+    side = dict(rec, model={"path": os.path.abspath(a.out), "sha256": record.sha256(a.out),
+                            "bytes": os.path.getsize(a.out)})
+    record.write(a.out + ".train.json", side)
+    print(f"[+] training record: {a.out}.train.json")
 
 if __name__ == "__main__":
     main()
