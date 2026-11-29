@@ -2,6 +2,20 @@
 
 ## 3.0.0 (in testing)
 
+**How much is really in a dataset**
+- rc51: the number of rows says little when most rows are the same. The lab attack
+  dataset of 11-12 has 155,083 rows, 99.9 % of them one-packet flows, and 43 different
+  rows; a random split then tests rows the model has already seen.
+  - `ml.train` prints and records how many different rows each class has (rows with the
+    same feature values count once), and how many held-out rows are the same as a
+    training row. What it trains on and how it splits is unchanged.
+  - `ml.make_dataset` keeps, for every row, the input file it came from (`source`) and
+    the time of its first packet (`first_ms`), so that a dataset can be split by capture
+    or by time. `ml.eval --by-source` shows the rates per input file.
+  - The records of rc49 carry both: `different_rows`, and the rows per `source` (the
+    record inside the model file leaves the source names out, like the network names).
+- Tests: 3 more (80).
+
 **What the ML detector judges**
 - rc50: two corrections.
   - A server's answer could be taken for a connection from outside. nfstream counts

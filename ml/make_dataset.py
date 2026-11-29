@@ -40,8 +40,12 @@ whoever started the connection. The logs themselves are not changed, and
 --no-replay keeps what they say.
 
   python3 -m ml.make_dataset --flows "/var/lib/hyeongi/flows/*.csv" --label 0 --dir in --part start --out benign-in.csv
+
+Source: every row keeps the name of the input file it came from (`source`) and
+the time of its first packet in ms (`first_ms`), so a dataset can later be split
+by capture or by time instead of by random rows (ml.eval --by-source).
 """
-import argparse, ipaddress
+import argparse, ipaddress, os
 import numpy as np
 import pandas as pd
 from hyeongi.features import FEATURES
@@ -173,9 +177,13 @@ def main():
             if done:
                 inferred += f", part worked out for {done} rows ({turned} changed direction)"
         extra = [c for c in ("dst_port", "protocol") if c in df.columns]   # for ml.fp_report
+        when = next((c for c in ("ts_ms", "bidirectional_first_seen_ms") if c in df.columns), None)
+        first_ms = pd.to_numeric(df[when], errors="coerce") if when else pd.Series(np.nan, index=df.index)
         df = df[FEATURES + ["src_ip", "dst_ip"] + extra].copy(); df["label"] = lbl; df["net"] = net
         df["dir"] = d
         df["part"] = part
+        df["source"] = os.path.basename(pc)      # which input a row came from, and when:
+        df["first_ms"] = first_ms                # to split by capture or by time later
         n0 = len(df)
         if a.net:
             df = df[df["net"].isin(a.net)]

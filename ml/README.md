@@ -90,6 +90,14 @@ with that file.
 `ml.eval` and `ml.fp_report` count on the rows a live detector acts on: a
 connection starts in the row and this host did not start it.
 
+**Rows and different rows (rc51).** Many rows can be the same row many times:
+a scan is thousands of one-packet flows with identical features. `ml.train`
+prints how many different rows each class has and how many held-out rows are
+the same as a training row; on those the held-out result says nothing new.
+Datasets keep the input file (`source`) and the time (`first_ms`) of every row;
+hold out whole captures or a later period, and look at them one by one with
+`ml.eval --by-source`.
+
 ## 3. Detect live (feeds the shared blocklist)
 
 ```bash

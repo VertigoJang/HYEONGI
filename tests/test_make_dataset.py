@@ -65,6 +65,16 @@ def test_older_rows_get_part_and_the_direction_of_who_started(monkeypatch, tmp_p
     ]
 
 
+def test_every_row_keeps_its_input_file_and_its_time(monkeypatch, tmp_path):
+    write(tmp_path / "flows-20261120-000000.csv", OLD_LOG[:2])
+    write(tmp_path / "flows-20261120-000500.csv", OLD_LOG[2:3])
+    build(monkeypatch, tmp_path)
+    with open(tmp_path / "out.csv", newline="", encoding="utf-8") as fh:
+        got = [(r["source"], float(r["first_ms"])) for r in csv.DictReader(fh)]
+    assert got == [("flows-20261120-000000.csv", 0.0), ("flows-20261120-000000.csv", 120000.0),
+                   ("flows-20261120-000500.csv", 130000.0)]
+
+
 def test_no_replay_keeps_what_the_log_says(monkeypatch, tmp_path):
     write(tmp_path / "flows-20261120-000000.csv", OLD_LOG)
     got = build(monkeypatch, tmp_path, "--no-replay")

@@ -99,6 +99,8 @@ def main():
                     help="threshold-sweep resolution for the recommendation")
     ap.add_argument("--by-net", action="store_true",
                     help="also break FPR / TPR down by the `net` column at --threshold")
+    ap.add_argument("--by-source", action="store_true",
+                    help="also break FPR / TPR down by the input file a row came from (`source`, rc51)")
     ap.add_argument("--by-dir", action="store_true",
                     help="also break FPR / TPR down by direction (in = the flows a detector acts on)")
     ap.add_argument("--threshold", type=float, default=0.90,
@@ -112,7 +114,7 @@ def main():
     frames = [pd.read_csv(d) for d in a.data]
     rec = record.header("eval", a)
     rec["model"] = {"path": os.path.abspath(a.model), "sha256": record.sha256(a.model), "trained": trained}
-    rec["data"] = [record.describe(d, f) for d, f in zip(a.data, frames)]
+    rec["data"] = [record.describe(d, f, [c for c in feats if c in f.columns]) for d, f in zip(a.data, frames)]
     used = {x["sha256"] for x in (trained or {}).get("data", [])}
     rec["also_trained_on"] = [x["path"] for x in rec["data"] if x["sha256"] in used]
     for path in rec["also_trained_on"]:
@@ -165,6 +167,8 @@ def main():
             break
     if a.by_net:
         by_net(df, p, y, a.threshold)
+    if a.by_source:
+        by_net(df, p, y, a.threshold, col="source", title="by source file")
     if a.by_dir:
         first = starts(df_all)
         by_net(df_all[first], p_all[first], y_all[first], a.threshold, col="dir",

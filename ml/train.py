@@ -28,7 +28,7 @@ def main():
     a = ap.parse_args()
     frames = [pd.read_csv(d) for d in a.data]
     rec = record.header("train", a)
-    rec["data"] = [record.describe(d, f) for d, f in zip(a.data, frames)]
+    rec["data"] = [record.describe(d, f, FEATURES) for d, f in zip(a.data, frames)]
     df = pd.concat(frames, ignore_index=True)
     X = df[FEATURES].fillna(0.0); y = df["label"].astype(int)
     strat = y if y.nunique() > 1 and (y.value_counts().min() >= 2) else None
@@ -40,6 +40,9 @@ def main():
         rec["split"] = "none: the result below is on the training rows themselves"
     n0 = int((y == 0).sum()); n1 = int((y == 1).sum())
     print(f"[i] dataset: benign={n0} attack={n1}")
+    diff = record.different(df, FEATURES)
+    rec["different_rows"] = diff
+    print(f"[i] different rows (same feature values counted once): benign={diff['benign']} attack={diff['attack']}")
     act = acted_on(df)
     j0, j1 = int(((y == 0) & act).sum()), int(((y == 1) & act).sum())
     rec["rows"] = {"benign": n0, "attack": n1, "benign_acted_on": j0, "attack_acted_on": j1}
@@ -66,6 +69,14 @@ def main():
     print(f"  benign     {tn:>10}  {fp:>10}   <- {fp} false positives")
     print(f"  attack     {fn:>10}  {tp:>10}   <- {fn} missed attacks")
     rec["held_out"] = {"rows": int(len(yte)), "tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp)}
+    if Xte is not X:
+        seen = set(record.row_ids(Xtr, FEATURES))
+        same = np.isin(record.row_ids(Xte, FEATURES), list(seen))
+        s0, s1 = int((same & (yte.to_numpy() == 0)).sum()), int((same & (yte.to_numpy() == 1)).sum())
+        m0, m1 = int((yte == 0).sum()), int((yte == 1).sum())
+        rec["held_out"]["same_as_a_training_row"] = {"benign": s0, "attack": s1}
+        print(f"[i] held-out rows that are the same as a training row: benign {s0} of {m0}, "
+              f"attack {s1} of {m1}: on those the result above says nothing new")
 
     # which features the model leans on (over-reliance on one is a red flag)
     imp = sorted(zip(FEATURES, clf.feature_importances_), key=lambda x: -x[1])[:10]
@@ -80,7 +91,7 @@ def main():
 
     # inside the model: no directories and no network names, in case the model is passed on
     inside = dict(rec, args={"trees": a.trees},
-                  data=[dict(x, path=os.path.basename(x["path"]), net=None) for x in rec["data"]])
+                  data=[dict(x, path=os.path.basename(x["path"]), net=None, source=None) for x in rec["data"]])
     joblib.dump({"clf": clf, "features": FEATURES, "record": inside}, a.out)
     print(f"[+] saved {a.out}")
     side = dict(rec, model={"path": os.path.abspath(a.out), "sha256": record.sha256(a.out),

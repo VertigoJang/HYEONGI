@@ -75,7 +75,7 @@ def test_the_model_carries_the_record_without_directories_or_network_names(train
     inside = joblib.load(model)["record"]
     assert [d["path"] for d in inside["data"]] == ["benign.csv", "attack.csv"]
     assert [d["sha256"] for d in inside["data"]] == [record.sha256(benign), record.sha256(attack)]
-    assert all(d["net"] is None for d in inside["data"]) and inside["args"] == {"trees": 5}
+    assert all(d["net"] is None and d["source"] is None for d in inside["data"]) and inside["args"] == {"trees": 5}
     assert str(benign.rsplit("/", 1)[0]) not in json.dumps(inside)
 
 
@@ -148,3 +148,42 @@ def test_fp_report_counts_the_same_rows(trained, monkeypatch, tmp_path, capsys):
     assert "benign 62, false positives 0" in said
     assert "did not start it): benign 30, false positives 0" in said
     assert "connection starts in the row): attacks 20, caught 20 (100.00%)" in said
+
+
+def test_train_says_how_many_different_rows_there_are(monkeypatch, tmp_path, capsys):
+    """150,000 one-packet scan flows can be 40 different rows: the count of rows alone
+    says little, and a random split then tests rows the model has already seen."""
+    same = rows(1, 1) * 60                                   # one attack row, 60 times
+    benign = write(tmp_path / "benign.csv", rows(60, 0))
+    attack = write(tmp_path / "attack.csv", same)
+    model = str(tmp_path / "m.joblib")
+    run(monkeypatch, train, "--data", benign, "--data", attack, "--out", model, "--trees", "5")
+    said = capsys.readouterr().out
+    assert "different rows (same feature values counted once): benign=60 attack=1" in said
+    assert "attack 18 of 18" in said                         # every held-out attack row was in training
+    with open(model + ".train.json", encoding="utf-8") as fh:
+        rec = json.load(fh)
+    assert rec["different_rows"] == {"benign": 60, "attack": 1}
+    assert rec["data"][1]["different_rows"] == {"benign": 0, "attack": 1}
+    assert rec["held_out"]["same_as_a_training_row"]["attack"] == 18
+
+
+def test_eval_by_source_names_the_input_files(trained, monkeypatch, tmp_path, capsys):
+    _, _, model, _ = trained
+    data = [dict(r, source="run1.pcap") for r in rows(20, 1)] + [dict(r, source="run2.pcap") for r in rows(5, 1)] \
+        + [dict(r, source="flows-a.csv") for r in rows(30, 0)]
+    cols = FEATURES + ["label", "dir", "part", "source"]
+    held = str(tmp_path / "held.csv")
+    with open(held, "w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, cols, extrasaction="ignore")
+        w.writeheader()
+        w.writerows(data)
+    out = str(tmp_path / "r.json")
+    run(monkeypatch, ml_eval, "--model", model, "--data", held, "--by-source", "--record", out)
+    said = capsys.readouterr().out
+    assert "by source file at threshold 0.90" in said
+    assert "run1.pcap" in said and "run2.pcap" in said and "flows-a.csv" in said
+    with open(out, encoding="utf-8") as fh:
+        rec = json.load(fh)
+    assert rec["data"][0]["source"] == {"flows-a.csv": 30, "run1.pcap": 20, "run2.pcap": 5}
+    assert rec["data"][0]["different_rows"]["attack"] == 20    # 25 rows: run2 repeats five rows of run1

@@ -27,12 +27,29 @@ def counts(df, col):
     return {str(k): int(n) for k, n in v.items()}
 
 
-def describe(path, df):
+def row_ids(df, features):
+    """One number per row that is the same for rows with the same feature values."""
+    import pandas as pd
+    return pd.util.hash_pandas_object(df[features].fillna(0.0).astype("float64"), index=False).to_numpy()
+
+
+def different(df, features):
+    """How many different rows there are per class: rows with the same feature
+    values count once. 150,000 one-packet scan flows can be 40 different rows."""
+    ids, y = row_ids(df, features), df["label"].astype(int).to_numpy()
+    return {"benign": int(len(set(ids[y == 0]))), "attack": int(len(set(ids[y == 1])))}
+
+
+def describe(path, df, features=None):
     """One data file: where it is, its sha256, and what its rows are."""
     y = df["label"].astype(int)
-    return {"path": os.path.abspath(path), "sha256": sha256(path), "bytes": os.path.getsize(path),
-            "rows": int(len(df)), "benign": int((y == 0).sum()), "attack": int((y == 1).sum()),
-            "net": counts(df, "net"), "dir": counts(df, "dir"), "part": counts(df, "part")}
+    out = {"path": os.path.abspath(path), "sha256": sha256(path), "bytes": os.path.getsize(path),
+           "rows": int(len(df)), "benign": int((y == 0).sum()), "attack": int((y == 1).sum()),
+           "net": counts(df, "net"), "dir": counts(df, "dir"), "part": counts(df, "part"),
+           "source": counts(df, "source")}
+    if features is not None:
+        out["different_rows"] = different(df, features)
+    return out
 
 
 def versions():
