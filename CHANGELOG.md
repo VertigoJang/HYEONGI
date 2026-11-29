@@ -2,6 +2,24 @@
 
 ## 3.0.0 (in testing)
 
+**Probes without a SYN**
+- rc53: FIN, NULL and Xmas scans are judged again. Since rc46 a TCP record without a
+  SYN whose start was not seen is "mid" and is not classified, which left out every
+  probe that is sent without a SYN. Such a record now counts as a start by its source
+  when its source's packets can belong to no connection: none of them carries SYN, ACK
+  or RST (`flowpart.belongs_nowhere`; once a connection exists every segment carries
+  ACK). A record of a connection whose starter is known stays that connection's.
+  `ml.make_dataset` reads older logs and PCAPs the same way.
+- Not covered: an ACK scan. Its packets carry ACK, like a late packet of a connection
+  this run did not see start; taken one record at a time the two look alike. Judging
+  every unanswered record without a SYN was tried on the laptop's logs first: it would
+  have added 115 benign records in 11 days, 42 of them from web servers (ports 443 and
+  80), all with ACK. Snort's port_scan inspector is the detector for scans that only
+  show as many ports from one source; whether it reports ACK scans here is not tested.
+- What the present model says about such records is not known: its attack data has
+  SYN scans and floods only.
+- Tests: 3 more (87).
+
 **Whose addresses are this host's**
 - rc52: `ml.make_dataset` has to find this host's addresses itself for inputs without
   a `dir` column (logs before rc37, PCAPs). Three corrections.

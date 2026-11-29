@@ -7,7 +7,7 @@ import sys
 import types
 
 from hyeongi import ml_detector
-from hyeongi.flowpart import CONT, MID, START, Origins, log_dir, starts_here
+from hyeongi.flowpart import CONT, MID, START, Origins, belongs_nowhere, log_dir, starts_here
 
 ME, SERVER, GUEST = "192.168.0.10", "203.0.113.7", "192.168.0.23"
 
@@ -49,6 +49,22 @@ def test_the_other_ends_counters_are_read_from_the_flow():
     assert Origins().of(f) == (START, SERVER)           # nothing known about the other end
     f.dst2src_syn_packets, f.dst2src_packets, f.dst2src_rst_packets = 0, 12, 0
     assert Origins().of(f) == (MID, None)
+
+
+def test_segments_that_belong_to_no_connection_are_a_probe():
+    """After the SYN every segment of a connection carries ACK. A FIN, NULL or Xmas
+    scan sends segments with neither SYN, ACK nor RST: nobody saw a connection start,
+    and there is none."""
+    assert belongs_nowhere(syn=0, ack=0, rst=0, packets=1)        # a FIN, NULL or Xmas probe
+    assert not belongs_nowhere(syn=0, ack=1, rst=0, packets=1)    # an ACK: may be a late packet of an old connection
+    assert not belongs_nowhere(syn=0, ack=0, rst=1, packets=1)    # an RST without ACK answers a stray packet
+    assert not belongs_nowhere(syn=1, ack=0, rst=0, packets=1)    # a SYN: starts_here decides
+    assert not belongs_nowhere(syn=0, ack=0, rst=0, packets=0)
+    o = Origins()
+    assert o.classify(**rec(SERVER, 42001, ME, 81, 0, 0, ack=0, packets=1)) == (START, SERVER)   # judged
+    assert o.classify(**rec(SERVER, 42000, ME, 80, 1, 1, ack=1, packets=1)) == (MID, None)       # an ACK probe is not
+    assert o.classify(**rec(ME, 50000, SERVER, 443, 10, 20, syn=1, ack=9)) == (START, ME)
+    assert o.classify(**rec(SERVER, 443, ME, 50000, 30, 31, ack=0, packets=1)) == (CONT, ME)     # a known connection stays
 
 
 def test_later_pieces_of_my_own_download_stay_mine():
@@ -152,3 +168,17 @@ def test_the_detector_does_not_judge_connections_this_host_started(monkeypatch):
     assert logged == [(START, ME), (START, SERVER)]     # both are logged
     assert judged == [40000]                            # mine gets no score, no alert, no event
     assert actions == [(SERVER, "would-block")]
+
+
+def test_the_detector_judges_a_probe_without_syn(monkeypatch):
+    flows = [flow(SERVER, 42001, ME, 81, 0, 0, ack=0, packets=1),      # FIN probe: segments of no connection
+             flow(SERVER, 42000, ME, 80, 1, 1, ack=1, packets=1)]      # ACK probe: looks like a late packet
+    nfstream = types.ModuleType("nfstream")
+    nfstream.NFStreamer = lambda **kw: iter(flows)
+    monkeypatch.setitem(sys.modules, "nfstream", nfstream)
+    judged, logged = [], []
+    monkeypatch.setattr(ml_detector, "attack_proba", lambda clf, f: judged.append(f.src_port) or 0.0)
+    ml_detector.run("wlan0", clf=object(), log=lambda line: None, clock=lambda: 0, own={ME},
+                    on_flow=lambda f, part, starter: logged.append((part, starter)))
+    assert logged == [(START, SERVER), (MID, None)]
+    assert judged == [42001]

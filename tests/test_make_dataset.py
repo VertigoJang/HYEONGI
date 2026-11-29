@@ -47,10 +47,10 @@ def build(monkeypatch, tmp_path, *more):
 
 OLD_LOG = [
     row(0, ME, 50000, SERVER, 443, "out", syn=1, ack=9),          # my download starts
-    row(120, SERVER, 443, ME, 50000, "in"),                       # its next piece: the server spoke first
+    row(120, SERVER, 443, ME, 50000, "in", ack=10),               # its next piece: the server spoke first
     row(130, GUEST, 51000, ME, 5900, "in", syn=1, ack=9),         # a guest connects to me
-    row(250, ME, 5900, GUEST, 51000, "out"),                      # its next piece: I spoke first
-    row(300, SERVER, 443, ME, 50009, "in"),                       # a piece of something older than the log
+    row(250, ME, 5900, GUEST, 51000, "out", ack=10),              # its next piece: I spoke first
+    row(300, SERVER, 443, ME, 50009, "in", ack=10),               # a piece of something older than the log
 ]
 
 
@@ -100,6 +100,14 @@ def test_a_servers_answer_that_ends_in_rst_stays_my_connection(monkeypatch, tmp_
     write(tmp_path / "flows-20261120-000000.csv",
           [row(0, ME, 60214, SERVER, 443, "out", syn=1, ack=0, packets=1), answer])
     assert [(d, p) for _, _, d, p in build(monkeypatch, tmp_path)] == [("out", "start"), ("out", "cont")]
+
+
+def test_a_probe_without_syn_in_an_older_log_is_a_start_from_outside(monkeypatch, tmp_path):
+    write(tmp_path / "flows-20261120-000000.csv",
+          [row(0, ME, 50000, SERVER, 443, "out", syn=1, ack=9),
+           row(10, GUEST, 42001, ME, 81, "in", ack=0, packets=1),      # FIN, NULL or Xmas probe
+           row(11, GUEST, 42000, ME, 80, "in", ack=1, packets=1)])     # ACK probe
+    assert [(d, p) for _, _, d, p in build(monkeypatch, tmp_path)] == [("out", "start"), ("in", "start"), ("", "mid")]
 
 
 def test_dir_in_keeps_only_connections_from_outside(monkeypatch, tmp_path):
