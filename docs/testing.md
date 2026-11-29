@@ -102,7 +102,7 @@ python3 -m pytest -q tests
 | `test_practice_demo.py` | `practice end`가 수집 서비스를 되살리는지, 실습 전부터 있던 일시정지는 풀지 않는지, 실습 모드 중 `demo on`을 거부하는지 |
 | `test_start_report.py` | `hyeongi start`가 실제로 시작된 서비스만 알리는지 |
 | `test_installers.py` | 실습 모드 중에 설치 스크립트가 서비스를 켜거나 부팅 시 시작을 되살리지 않는지 |
-| `test_flow_parts.py` | 긴 연결의 뒤쪽 조각을 접속을 건 쪽의 것으로 기록하는지, 탐지기가 접속이 시작되는 조각만 판정하는지 |
+| `test_flow_parts.py` | 긴 연결의 뒤쪽 조각을 접속을 건 쪽의 것으로 기록하는지, 서버의 응답을 밖에서 건 접속으로 읽지 않는지, 탐지기가 접속이 시작되는 조각만 판정하고 이 컴퓨터가 건 접속은 판정하지 않는지 |
 | `test_flowlog.py` | 흐름 기록에 `part` 열이 들어가는지, 작은 파일이 많다는 이유로 지워지지 않는지 |
 | `test_make_dataset.py` | 예전 기록의 `part`와 `dir`을 접속을 건 쪽 기준으로 다시 계산하는지 (pandas가 없으면 건너뜀) |
 | `test_ml_records.py` | 학습과 평가가 기록을 남기는지, 학습에 쓴 파일로 평가하면 알리는지, 탐지기가 조치하는 행만 세는지 (pandas, scikit-learn, joblib이 없으면 건너뜀) |

@@ -2,6 +2,26 @@
 
 ## 3.0.0 (in testing)
 
+**What the ML detector judges**
+- rc50: two corrections.
+  - A server's answer could be taken for a connection from outside. nfstream counts
+    TCP flags per direction, and the rule of rc46 ("the source sent a SYN, and not all
+    of its packets carried ACK") also fits a record that begins with a SYN-ACK and in
+    which the server later sends an RST without ACK. Such a record was logged as a
+    connection started by the server ("in") and classified. `flowpart.starts_here` now
+    also looks at the other end: if it sent packets other than RSTs and no SYN, it is
+    in a connection it started itself, and the record is a later piece ("cont", or
+    "mid" when its start was not seen). In the flow logs of 11 days this was 1 of
+    44,055 TCP records called a start. `ml.make_dataset` reads older logs the same way.
+  - Connections this host started are not classified any more. They were scored, and
+    a high score was written to the alert file and shown as "skip", although the
+    source is this host, which is never acted on. `ml_detector.run` takes `own`
+    (this host's addresses); the daemon passes `netinfo.Direction().own`.
+- Known and not changed here: a TCP record without a SYN whose start was not seen is
+  "mid" and is not classified (since rc46). That includes probes sent without a SYN
+  (ACK, FIN, NULL and Xmas scans).
+- Tests: 4 more (77).
+
 **What a number rests on**
 - rc49: training and evaluation leave a record. Until now `ml.train` wrote the model
   and nothing else, and `ml.eval` only printed: a result could not be traced to the

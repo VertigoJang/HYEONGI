@@ -48,7 +48,8 @@ from hyeongi.features import FEATURES
 from hyeongi.flowpart import Origins
 
 REPLAY_NEEDS = ("protocol", "src_port", "dst_port", "src2dst_syn_packets", "src2dst_ack_packets",
-                "src2dst_packets", "bidirectional_duration_ms")
+                "src2dst_packets", "dst2src_syn_packets", "dst2src_packets", "dst2src_rst_packets",
+                "bidirectional_duration_ms")
 
 def matcher(ips, nets):
     ipset = set(ips); nets = [ipaddress.ip_network(n) for n in nets]
@@ -95,12 +96,12 @@ def replay(origins, df, d, part):
     own = np.where(was == "out", src, np.where(was == "in", dst, ""))    # this host's end of the row
     first = pd.to_numeric(df[when], errors="coerce").fillna(0).to_numpy()
     last = first + pd.to_numeric(df["bidirectional_duration_ms"], errors="coerce").fillna(0).to_numpy()
-    proto, sport, dport, syn, ack, packets = (df[c].to_numpy() for c in REPLAY_NEEDS[:6])
+    proto, sport, dport, syn, ack, packets, bsyn, bpackets, brst = (df[c].to_numpy() for c in REPLAY_NEEDS[:9])
     todo = (part == "").to_numpy()
     new_part, new_dir = part.to_numpy(dtype=object).copy(), was.copy()
     for i in np.argsort(first, kind="stable"):
         p, starter = origins.classify(proto[i], src[i], sport[i], dst[i], dport[i], first[i], last[i],
-                                      syn[i], ack[i], packets[i])
+                                      syn[i], ack[i], packets[i], bsyn[i], bpackets[i], brst[i])
         if todo[i]:
             new_part[i] = p
             new_dir[i] = "" if starter is None or own[i] == "" else ("out" if starter == own[i] else "in")

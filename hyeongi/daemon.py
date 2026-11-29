@@ -172,14 +172,15 @@ def main():
                                     int(cap.get("keep", 100)))
                 _closers.append(logger.close)
                 log.info(f"flow logging -> {cap['dir']}")
+            from hyeongi.netinfo import Direction
+            direction = Direction()
             on_flow = None
             if logger:
                 from hyeongi.collect import paused
                 from hyeongi.flowpart import log_dir
-                from hyeongi.netinfo import Direction, NetTagger, load_salt, salt_path
+                from hyeongi.netinfo import NetTagger, load_salt, salt_path
                 tagger = NetTagger((c.get("networks") or {}).get("names") or {},
                                    load_salt(salt_path(cap["dir"]), create=True))
-                direction = Direction()
                 last = [None]
                 def on_flow(flow, part, starter):   # hyeongi pause: keep detecting, stop logging
                     if not paused():
@@ -199,7 +200,8 @@ def main():
                                        if c.get("protect_local", True) else None),
                                 refresh=parse_timeout(c["block_timeout"]) or 3600,
                                 on_event=board.alert, policy=policy,
-                                alerts=ml_detector.AlertWriter(ml["alert_file"]) if clf is not None else None)
+                                alerts=ml_detector.AlertWriter(ml["alert_file"]) if clf is not None else None,
+                                own=direction.own)
             finally:
                 if logger:
                     logger.close()

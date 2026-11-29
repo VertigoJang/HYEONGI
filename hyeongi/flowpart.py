@@ -7,7 +7,8 @@ host started look like flows "from" the server. Origins remembers who started
 each connection and says for every record:
 
   start  the connection starts in this record (TCP: the source sent a SYN that
-         is not a SYN-ACK; anything else: no record of this connection lately)
+         is not a SYN-ACK, and the other end is not in the middle of talking;
+         anything else: no record of this connection lately)
   cont   a later piece of a connection seen before; the starter is the one
          remembered from its first record
   mid    a TCP record without that SYN and without an earlier record (the
@@ -29,11 +30,20 @@ def _n(v):
         return 0
 
 
-def starts_here(syn, ack, packets):
-    """True when a TCP connection starts in a record, from the source's packets:
+def starts_here(syn, ack, packets, back_syn=0, back_packets=0, back_rst=0):
+    """True when a TCP connection starts in a record. From the source's packets:
     it sent a SYN, and not every packet of it carried ACK (a SYN-ACK does, so a
-    record that begins with the server's answer is not a start)."""
-    return _n(syn) > 0 and _n(ack) < _n(packets)
+    record that begins with the server's answer is not a start).
+
+    back_*: the SYN, all and RST packets of the other end. nfstream counts flags
+    per direction only, so a server's SYN-ACK followed by an RST without ACK
+    looks like the above. The other end tells them apart: whoever is answered a
+    real SYN sends a SYN of its own, an RST, or nothing. If it sent other packets
+    and no SYN, it is in the middle of a connection it started itself, and the
+    record begins with the answer to it."""
+    if not (_n(syn) > 0 and _n(ack) < _n(packets)):
+        return False
+    return not (_n(back_syn) == 0 and _n(back_packets) > _n(back_rst))
 
 
 class Origins:
@@ -49,10 +59,11 @@ class Origins:
         return len(self._seen)
 
     def classify(self, protocol, src, src_port, dst, dst_port, first_ms=0, last_ms=0,
-                 syn=0, ack=0, packets=0):
+                 syn=0, ack=0, packets=0, back_syn=0, back_packets=0, back_rst=0):
         """(part, starter) of one record. starter is an address, or None for "mid".
         first_ms / last_ms: when its first and last packet were seen; syn / ack /
-        packets: the source-to-destination counters of the record."""
+        packets: the source-to-destination counters of the record; back_*: the
+        destination-to-source ones (see starts_here)."""
         a, b = (str(src), _n(src_port)), (str(dst), _n(dst_port))
         proto = _n(protocol)
         key = (proto,) + (a + b if a <= b else b + a)
@@ -62,7 +73,7 @@ class Origins:
         old = self._seen.get(key)
         if old is not None and first - old[1] > (self.tcp_ttl if tcp else self.other_ttl):
             old = None                               # too long ago: not the same connection
-        if tcp and starts_here(syn, ack, packets):
+        if tcp and starts_here(syn, ack, packets, back_syn, back_packets, back_rst):
             part, starter = START, a[0]
         elif old is not None:
             starter = old[0]
@@ -83,7 +94,8 @@ class Origins:
             return getattr(flow, name, 0)
         return self.classify(g("protocol"), flow.src_ip, g("src_port"), flow.dst_ip, g("dst_port"),
                              g("bidirectional_first_seen_ms"), g("bidirectional_last_seen_ms"),
-                             g("src2dst_syn_packets"), g("src2dst_ack_packets"), g("src2dst_packets"))
+                             g("src2dst_syn_packets"), g("src2dst_ack_packets"), g("src2dst_packets"),
+                             g("dst2src_syn_packets"), g("dst2src_packets"), g("dst2src_rst_packets"))
 
 
 def log_dir(own, flow, starter):

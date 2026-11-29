@@ -54,12 +54,14 @@ class AlertWriter:
 def run(iface, clf=None, bl=None, threshold=0.9, block_private=False,
         idle=15, active=120, log=print, on_flow=None, stop=None,
         skip=(), local=None, refresh=3600, on_event=None, alerts=None, clock=None, policy=None,
-        retry=60, origins=None):
+        retry=60, origins=None, own=None):
     """Classify live flows on `iface`.
 
     Only records in which a connection starts are classified (see
     hyeongi.flowpart): a later piece of a connection names as its source
     whoever spoke first after the cut, which need not be the one who started it.
+    A connection this host started is not classified either (`own`): its source
+    is this host, which is never acted on.
 
     clf: trained classifier, or None to only observe flows (e.g. for logging).
     bl:  Blocklist to enforce with, or None for dry-run.
@@ -67,6 +69,8 @@ def run(iface, clf=None, bl=None, threshold=0.9, block_private=False,
       (flow logging); part is "start" / "cont" / "mid", starter the address
       that started the connection or None.
     origins: optional flowpart.Origins that remembers who started what.
+    own: this host's own addresses (anything `in` works on, e.g.
+      netinfo.Direction().own), or None to classify its connections too.
     stop: optional threading.Event; checked between flows.
     skip / local: never-block IPs (config skip:, and this host's DNS servers,
       gateway and own addresses); same rules as the IDS bridge.
@@ -95,10 +99,12 @@ def run(iface, clf=None, bl=None, threshold=0.9, block_private=False,
             on_flow(flow, part, starter)
         if clf is None or part != START:
             continue
+        src = norm_ip(flow.src_ip)
+        if own is not None and src in own:
+            continue
         p = attack_proba(clf, flow)
         if p < threshold:
             continue
-        src = norm_ip(flow.src_ip)
         al = {"src": src, "gid": ML_GID, "sid": 1, "ids": "ml",
               "msg": f"HYEONGI-ML attack-like flow p={p:.2f} -> {flow.dst_ip}:{flow.dst_port}"}
         if alerts is not None:

@@ -28,6 +28,29 @@ def test_a_syn_without_ack_starts_a_connection():
     assert not starts_here(syn=0, ack=0, packets=0)
 
 
+def test_a_servers_answer_that_ends_in_rst_is_not_a_start():
+    """nfstream counts flags per direction: a SYN-ACK and two RSTs without ACK
+    look like "a SYN, and packets without ACK". The other end tells: it sent
+    packets but no SYN, so it is in a connection it started itself."""
+    answer = dict(syn=1, ack=10, packets=12, back_syn=0, back_packets=12, back_rst=0)
+    assert not starts_here(**answer)
+    assert starts_here(syn=1, ack=2, packets=3, back_syn=1, back_packets=1)                # answered with a SYN-ACK
+    assert starts_here(syn=1, ack=0, packets=1, back_syn=0, back_packets=1, back_rst=1)    # refused with an RST
+    assert starts_here(syn=1, ack=0, packets=2, back_syn=1, back_packets=1)                # a SYN scan, reset by the scanner
+    o = Origins()
+    assert o.classify(**rec(ME, 60214, SERVER, 443, 0, 0, syn=1, ack=0, packets=1)) == (START, ME)
+    late = dict(rec(SERVER, 443, ME, 60214, 20, 21), **answer)
+    assert o.classify(**late) == (CONT, ME)             # my connection, answered after the cut
+    assert Origins().classify(**late) == (MID, None)    # my SYN was before this run
+
+
+def test_the_other_ends_counters_are_read_from_the_flow():
+    f = flow(SERVER, 443, ME, 60214, 20, 21, syn=1, ack=10, packets=12)
+    assert Origins().of(f) == (START, SERVER)           # nothing known about the other end
+    f.dst2src_syn_packets, f.dst2src_packets, f.dst2src_rst_packets = 0, 12, 0
+    assert Origins().of(f) == (MID, None)
+
+
 def test_later_pieces_of_my_own_download_stay_mine():
     o = Origins()
     assert o.classify(**rec(ME, 50000, SERVER, 443, 0, 120, syn=1, ack=9)) == (START, ME)
@@ -113,3 +136,19 @@ def test_the_detector_judges_only_records_that_start_a_connection(monkeypatch):
     assert logged == [(MID, None), (START, ME), (CONT, ME), (START, SERVER)]   # every record is logged
     assert judged == [50001, 40000]                                           # only the two starts
     assert actions == [(ME, "skip"), (SERVER, "would-block")]
+
+
+def test_the_detector_does_not_judge_connections_this_host_started(monkeypatch):
+    flows = [flow(ME, 50001, SERVER, 443, 10, 130, syn=1, ack=9),              # start (mine)
+             flow(SERVER, 40000, ME, 22, 300, 301, syn=1, ack=0, packets=1)]   # start: a probe from outside
+    nfstream = types.ModuleType("nfstream")
+    nfstream.NFStreamer = lambda **kw: iter(flows)
+    monkeypatch.setitem(sys.modules, "nfstream", nfstream)
+    judged, logged, actions = [], [], []
+    monkeypatch.setattr(ml_detector, "attack_proba", lambda clf, f: judged.append(f.src_port) or 0.99)
+    ml_detector.run("wlan0", clf=object(), log=lambda line: None, clock=lambda: 0, own={ME},
+                    on_flow=lambda f, part, starter: logged.append((part, starter)),
+                    on_event=lambda alert, action: actions.append((alert["src"], action)))
+    assert logged == [(START, ME), (START, SERVER)]     # both are logged
+    assert judged == [40000]                            # mine gets no score, no alert, no event
+    assert actions == [(SERVER, "would-block")]

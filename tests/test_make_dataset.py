@@ -84,6 +84,14 @@ def test_a_connection_is_followed_into_the_next_file(monkeypatch, tmp_path):
     assert [(d, p) for _, _, d, p in build(monkeypatch, tmp_path)] == [("out", "start"), ("out", "cont")]
 
 
+def test_a_servers_answer_that_ends_in_rst_stays_my_connection(monkeypatch, tmp_path):
+    answer = row(20, SERVER, 443, ME, 60214, "in", syn=1, ack=10, packets=12)   # SYN-ACK ... two RSTs without ACK
+    answer.update(dst2src_packets=12)                                           # I sent 12 packets and no SYN
+    write(tmp_path / "flows-20261120-000000.csv",
+          [row(0, ME, 60214, SERVER, 443, "out", syn=1, ack=0, packets=1), answer])
+    assert [(d, p) for _, _, d, p in build(monkeypatch, tmp_path)] == [("out", "start"), ("out", "cont")]
+
+
 def test_dir_in_keeps_only_connections_from_outside(monkeypatch, tmp_path):
     write(tmp_path / "flows-20261120-000000.csv", OLD_LOG)
     got = build(monkeypatch, tmp_path, "--dir", "in", "--part", "start")
