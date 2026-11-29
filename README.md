@@ -204,7 +204,7 @@ hyeongi stats                          # 터미널에서 같은 요약 보기
 
 ```bash
 python3 -m ml.make_dataset --flows "/var/lib/hyeongi/flows/*.csv" --label 0 --out ~/hyeongi-data/benign.csv
-python3 -m ml.make_dataset --pcap ~/hyeongi-data/attack.pcap --attacker-ip <공격자 IP> --out ~/hyeongi-data/attack.csv
+python3 -m ml.make_dataset --pcap ~/hyeongi-data/attack.pcap --attacker-ip <공격자 IP> --this-host <이 컴퓨터 IP> --out ~/hyeongi-data/attack.csv
 hyeongi train --data ~/hyeongi-data/benign.csv --data ~/hyeongi-data/attack.csv --out ~/hyeongi-data/hyeongi.joblib
 hyeongi eval  --model ~/hyeongi-data/hyeongi.joblib --data <학습에 쓰지 않은 정상 트래픽>.csv --target-fpr 0.01 --record ~/hyeongi-data/eval.json
 ```

@@ -20,6 +20,11 @@ python3 -m ml.make_dataset --pcap attack.pcap --label 1 --out attack.csv
 (If attack and benign come from distinct IPs in one PCAP, label by attacker IP
 instead: `--attacker-ip 10.200.0.5`.)
 
+A PCAP does not say which end this host is, and the detectors only act on flows
+another host started. `ml.make_dataset` infers it, but in a capture of two hosts
+it can pick the attacker. Name this host for lab captures:
+`--this-host 10.199.0.1`.
+
 **CIC-IDS2017 (optional, broader coverage):** download the PCAPs and label by
 the documented attacker IPs. Note: external attacks are NAT'd through the
 firewall and appear in victim-side captures as `172.16.0.1`.

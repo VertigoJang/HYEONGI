@@ -2,6 +2,27 @@
 
 ## 3.0.0 (in testing)
 
+**Whose addresses are this host's**
+- rc52: `ml.make_dataset` has to find this host's addresses itself for inputs without
+  a `dir` column (logs before rc37, PCAPs). Three corrections.
+  - A multicast or broadcast address could be taken for this host's: the group address
+    neighbours announce themselves to is in more flows than any host. Every such
+    announcement then counted as a connection from outside ("in"). In the laptop's
+    logs this happened with 9 addresses in 72 files and made 96 of 1,310 "in" starts.
+    Now only flows between two real addresses decide whose capture it is, and a
+    neighbour's announcement has no direction.
+  - An address this host used only briefly (another network for a moment, an IPv6
+    address) was missed, and its connections had no direction. A second step adds the
+    addresses that talk TCP with three or more others in flows of none of the addresses
+    found so far: a host sees only its own unicast traffic. A check on the laptop's logs
+    found 19 such addresses; 1,623 connection starts and 511 later pieces of this host
+    had been without a direction.
+  - `--this-host IP ...` names this host instead of inferring it. In a capture of two
+    hosts (an attacker and a victim that never answers) both are in every flow, and the
+    inference picks the attacker; the attack flows then read "out".
+- Flow logs since rc37 record the direction and are not affected.
+- Tests: 4 more (84).
+
 **How much is really in a dataset**
 - rc51: the number of rows says little when most rows are the same. The lab attack
   dataset of 11-12 has 155,083 rows, 99.9 % of them one-packet flows, and 43 different

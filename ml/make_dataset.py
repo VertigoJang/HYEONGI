@@ -22,9 +22,11 @@ you can train on some networks and evaluate on others:
 
 Direction: flow logs since 3.0.0rc37 carry `dir` ("in" = another host started
 the flow, "out" = this host did). For older logs and PCAPs it is inferred per
-file: this host's addresses are the ones present in most flows. The live
-detectors only act on inbound flows, so build benign training/evaluation data
-from those:
+file: this host's addresses are the ones present in most flows, and the ones
+that talk TCP with several others (own_addresses). In a capture of two hosts
+that cannot be told (the attacker is in as many flows as the victim): name
+this host with --this-host there. The live detectors only act on inbound
+flows, so build benign training/evaluation data from those:
 
   python3 -m ml.make_dataset --flows "/var/lib/hyeongi/flows/*.csv" --label 0 --dir in --out benign-in.csv
 
@@ -63,12 +65,36 @@ def matcher(ips, nets):
         return s in ipset or any(ip in n for n in nets)
     return m
 
-def own_addresses(df, min_share=0.5, min_rows=0.05):
-    """This host's addresses in a host capture: the address present in most
-    flows, then the most present in the flows left, and so on while one covers
-    at least `min_share` of what is left (a laptop has one IPv4 address per
-    network it was on, plus its IPv6 addresses)."""
-    own, rest, n = set(), df[["src_ip", "dst_ip"]].astype(str), len(df)
+def nobodys(ip, senders):
+    """True for an address no host has as its own: multicast, unspecified,
+    broadcast. A directed broadcast address cannot be told from its form alone
+    (the netmask is not in the data): it ends in .255 and never sends."""
+    try:
+        a = ipaddress.ip_address(ip)
+    except ValueError:
+        return True
+    if a.is_multicast or a.is_unspecified or ip == "255.255.255.255":
+        return True
+    return ip.endswith(".255") and ip not in senders
+
+
+def own_addresses(df, min_share=0.5, min_rows=0.05, peers=3):
+    """This host's addresses in a host capture. A host sees its own unicast
+    traffic, and the multicast and broadcast of its neighbours; so only flows
+    between two real addresses count (nobodys), in two steps.
+
+    1. The address present in most of those flows, then the most present in the
+       flows left, and so on while one covers at least `min_share` of what is
+       left (a laptop has one IPv4 address per network it was on, plus its IPv6
+       addresses).
+    2. Addresses used too briefly for step 1: an address that talks TCP with
+       `peers` or more others, in flows that involve none of the addresses
+       found so far, is this host's too."""
+    rest = df[["src_ip", "dst_ip"]].astype(str)
+    senders = set(rest.src_ip)
+    shared = {ip for ip in senders | set(rest.dst_ip) if nobodys(ip, senders)}
+    rest = rest[~rest.src_ip.isin(shared) & ~rest.dst_ip.isin(shared)]
+    own, n = set(), len(rest)
     while len(rest) >= max(1, min_rows * n):
         counts = pd.concat([rest.src_ip, rest.dst_ip]).value_counts()
         if counts.empty or counts.iloc[0] < min_share * len(rest):
@@ -76,11 +102,27 @@ def own_addresses(df, min_share=0.5, min_rows=0.05):
         ip = counts.index[0]
         own.add(ip)
         rest = rest[(rest.src_ip != ip) & (rest.dst_ip != ip)]
+    if "protocol" not in df.columns:
+        return own
+    tcp = pd.to_numeric(df["protocol"], errors="coerce") == 6
+    t = df.loc[tcp, ["src_ip", "dst_ip"]].astype(str)
+    t = t[~t.src_ip.isin(own) & ~t.dst_ip.isin(own) & (t.src_ip != t.dst_ip)]
+    while len(t):
+        ends = pd.concat([t.rename(columns={"src_ip": "a", "dst_ip": "b"}),
+                          t.rename(columns={"dst_ip": "a", "src_ip": "b"})]).drop_duplicates()
+        others = ends.groupby("a")["b"].nunique()
+        if others.max() < peers:
+            break
+        ip = others.idxmax()
+        own.add(ip)
+        t = t[(t.src_ip != ip) & (t.dst_ip != ip)]
     return own
 
 
-def infer_dir(df):
-    own = own_addresses(df)
+def infer_dir(df, own=None):
+    """`dir` of every row from this host's addresses: the ones given (own), or
+    the ones found by own_addresses."""
+    own = set(own) if own else own_addresses(df)
     src, dst = df["src_ip"].astype(str), df["dst_ip"].astype(str)
     return pd.Series(np.where(src.isin(own), "out", np.where(dst.isin(own), "in", "")),
                      index=df.index), own
@@ -135,6 +177,10 @@ def main():
                     help="keep only flows started by another host (in) or by this host (out)")
     ap.add_argument("--part", action="append", choices=["start", "cont", "mid"], default=[],
                     help="keep only these parts of a connection (repeatable; flow logs since rc46)")
+    ap.add_argument("--this-host", nargs="+", default=[], metavar="IP",
+                    help="this host's addresses, for inputs without a `dir` column (PCAPs, older logs). "
+                         "Without it they are inferred, which can pick the wrong end in a capture of "
+                         "two hosts (an attacker and a victim that never answers)")
     ap.add_argument("--no-replay", action="store_true",
                     help="keep `dir` as the inputs say and leave `part` empty for rows that have none "
                          "(default: work both out again, see Part above)")
@@ -170,8 +216,9 @@ def main():
         part = df["part"].fillna("").astype(str) if "part" in df.columns else pd.Series("", index=df.index)
         inferred = ""
         if (d == "").all():
-            d, own = infer_dir(df)
-            inferred = f", direction inferred (this host: {', '.join(sorted(own)) or 'not found'})"
+            d, own = infer_dir(df, a.this_host)
+            how = "from --this-host" if a.this_host else "inferred"
+            inferred = f", direction {how} (this host: {', '.join(sorted(own)) or 'not found'})"
         if not a.no_replay:
             part, d, done, turned = replay(origins, df, d, part)
             if done:

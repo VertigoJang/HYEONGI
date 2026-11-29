@@ -106,3 +106,54 @@ def test_dir_in_keeps_only_connections_from_outside(monkeypatch, tmp_path):
     write(tmp_path / "flows-20261120-000000.csv", OLD_LOG)
     got = build(monkeypatch, tmp_path, "--dir", "in", "--part", "start")
     assert got == [(GUEST, "5900", "in", "start")]
+
+
+# ---- whose addresses are this host's, when the input does not say ----------------
+OTHER, SECOND, NEIGHBOUR, MDNS = "192.168.0.23", "172.20.10.4", "192.168.0.31", "224.0.0.251"
+
+
+def unlabelled(tmp_path, rows):
+    """A log from before rc37: no direction recorded."""
+    write(tmp_path / "flows-20261113-000000.csv", rows)
+
+
+def mine(n, start=0):
+    """n connections of mine to n different servers."""
+    return [row(start + i, ME, 50000 + i, "203.0.113.%d" % i, 443, "", syn=1, ack=9) for i in range(n)]
+
+
+def test_the_address_neighbours_announce_to_is_not_mine(monkeypatch, tmp_path):
+    """The mDNS group address is in more flows than any host. Taken for this host,
+    it made every neighbour's announcement a connection from outside. Only flows
+    between two real addresses say whose capture this is."""
+    hello = [row(100 + i, NEIGHBOUR, 5353, MDNS, 5353, "", proto=17) for i in range(30)]
+    unlabelled(tmp_path, hello + mine(10))
+    got = build(monkeypatch, tmp_path)
+    assert {d for src, _, d, _ in got if src == NEIGHBOUR} == {""}      # not "in"
+    assert {d for src, _, d, _ in got if src == ME} == {"out"}
+
+
+def test_an_address_i_used_briefly_is_still_mine(monkeypatch, tmp_path):
+    """On another network for a moment: 3 connections among 200. Too few to be found
+    by counting flows, but only this host talks TCP with several others."""
+    brief = [row(500 + i, SECOND, 51000 + i, "198.51.100.%d" % i, 443, "", syn=1, ack=9) for i in range(3)]
+    brief.append(row(600, SECOND, 52000, "198.51.100.9", 53, "", proto=17))
+    unlabelled(tmp_path, mine(200) + brief)
+    got = build(monkeypatch, tmp_path)
+    assert {d for src, _, d, _ in got if src == SECOND} == {"out"}
+
+
+def test_a_guest_who_connects_to_me_is_not_me(monkeypatch, tmp_path):
+    guest = [row(300 + i, OTHER, 49494 + i, ME, 3389, "", syn=1, ack=9) for i in range(5)]
+    unlabelled(tmp_path, mine(50) + guest)
+    got = build(monkeypatch, tmp_path)
+    assert {d for src, _, d, _ in got if src == OTHER} == {"in"}
+
+
+def test_this_host_can_be_named(monkeypatch, tmp_path):
+    """A capture of an attacker and a victim that never answers: both are in every
+    flow, and counting picks the attacker. Named, the victim is this host."""
+    scan = [row(i, OTHER, 40000 + i, ME, 20 + i, "", syn=1, ack=0, packets=1) for i in range(20)]
+    unlabelled(tmp_path, scan)
+    assert {d for _, _, d, _ in build(monkeypatch, tmp_path)} == {"out"}                       # the wrong end
+    assert {d for _, _, d, _ in build(monkeypatch, tmp_path, "--this-host", ME)} == {"in"}
