@@ -162,8 +162,11 @@ class App(QMainWindow):
         b = QPushButton("hyeongid 다시 시작"); b.clicked.connect(lambda: self.ctl(["restart"]))
         self.b_practice = QPushButton("실습 모드 시작")
         self.b_practice.clicked.connect(self.toggle_practice)
+        self.b_record = QPushButton("실습 데이터 모으기")
+        self.b_record.clicked.connect(self.toggle_record)
+        self.b_record.setVisible(False)                 # only while practice mode is on
         self.l_practice = QLabel(""); self.l_practice.setStyleSheet("background:transparent")
-        for x in (self.b_practice, self.b_power, b):
+        for x in (self.b_practice, self.b_record, self.b_power, b):
             x.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Fixed); brow.addWidget(x)
         brow.addStretch(1); sl.addLayout(brow); sl.addWidget(self.l_practice)
         g.addWidget(svc, 2, 0, 1, 3)
@@ -208,10 +211,18 @@ class App(QMainWindow):
         self.b_practice.setObjectName("danger" if ps else "")
         self.b_practice.style().unpolish(self.b_practice); self.b_practice.style().polish(self.b_practice)
         self.b_power.setEnabled(not ps)
+        from hyeongi import practicerec
+        rec = practicerec.running() if ps and not WINDOWS else None
+        self.b_record.setVisible(bool(ps) and not WINDOWS)
+        self.b_record.setText("실습 데이터 모으기 종료" if rec else "실습 데이터 모으기")
+        self.b_record.setObjectName("danger" if rec else "")
+        self.b_record.style().unpolish(self.b_record); self.b_record.style().polish(self.b_record)
         self.l_practice.setText(
             f"실습 모드: {ps['start']}부터 HYEONGI 전체 중단 중 ({ps.get('memo') or '메모 없음'}"
             + (f", 대상 {', '.join(ps['targets'])}" if ps.get("targets") else "") + "). "
-            "학습 데이터 수집도 멈춰 있고, 위 카드의 수치는 중단 전 마지막 값입니다." if ps else "")
+            "학습 데이터 수집도 멈춰 있고, 위 카드의 수치는 중단 전 마지막 값입니다."
+            + (f"\n실습 데이터 모으는 중: {rec['name']} ({rec['iface']}, {rec['start']}부터). "
+               "공격 종류가 바뀌면 종료하고 새 이름으로 다시 시작하세요." if rec else "") if ps else "")
         return ps
 
     def _services_ui(self, svc):
@@ -413,6 +424,46 @@ class App(QMainWindow):
             args += ["--target", t]
         self.ctl(args + memo.split()[:8], "HYEONGI를 멈추는 중…")
 
+    def toggle_record(self):
+        """Record the practice as attack data (hyeongi practice record): asks for
+        what the note needs - the attack's name, the lab's interface, who attacks whom."""
+        from hyeongi import config, practicerec
+        if practicerec.running():
+            self.ctl(["practice", "record", "stop"], "실습 데이터를 저장하는 중…")
+            return
+        ifaces = practicerec.interfaces(config.load(config.DEFAULT_PATH))
+        if not ifaces:
+            QMessageBox.information(self, "실습 데이터 모으기",
+                                    "녹화할 실습망 인터페이스가 없습니다.\n실습용 가상 머신을 먼저 켜세요.")
+            return
+        name, ok = QInputDialog.getText(
+            self, "실습 데이터 모으기", "이번 실습의 공격을 공격 데이터로 남깁니다 (패킷 헤더만 저장).\n"
+            "공격 한 종류마다 따로 모으세요.\n\n공격 이름 (영문·숫자·'-', 예: hydra-ftp, cmdi-dvwa):")
+        name = name.strip()
+        if not ok or not name:
+            return
+        if not practicerec.NAME.match(name) or name == "stop":
+            QMessageBox.warning(self, "실습 데이터 모으기", "이름에는 영문, 숫자, '.', '_', '-'만 쓸 수 있습니다 (40자 이내).")
+            return
+        iface, ok = QInputDialog.getItem(
+            self, "실습 데이터 모으기", "실습망 인터페이스 (HYEONGI가 평소 지켜보는 인터페이스는 목록에 없습니다):",
+            ifaces, 0, False)
+        if not ok:
+            return
+        attacker, ok = QInputDialog.getText(
+            self, "실습 데이터 모으기", "공격자 IP (이 컴퓨터가 실습망에서 쓰는 주소):", text=practicerec.own_ipv4(iface))
+        if not ok:
+            return
+        victim, ok = QInputDialog.getText(self, "실습 데이터 모으기", "피해자 IP (공격 대상, 쉼표로 여러 개):")
+        if not ok:
+            return
+        args = ["practice", "record", name, "-i", iface]
+        if attacker.strip():
+            args += ["--attacker", attacker.strip()]
+        for v in [x.strip() for x in victim.replace(" ", ",").split(",") if x.strip()]:
+            args += ["--victim", v]
+        self.ctl(args, "실습 데이터 모으기를 시작하는 중…")
+
     def toggle_pause(self):
         if not self.s:
             return
@@ -451,6 +502,9 @@ class App(QMainWindow):
             self.msg.setText("실습 모드 종료: " + ("학습 데이터 깨끗함" if code == 0 else "점검 실패 항목 있음"))
             (QMessageBox.information if code == 0 else QMessageBox.warning)(
                 self, "실습 모드 종료", out[-2500:])
+        elif args[:3] == ["practice", "record", "stop"] and code == 0:
+            self.msg.setText("실습 데이터 저장됨")
+            QMessageBox.information(self, "실습 데이터 모으기", out[-1500:])
         elif code == 0:
             self.msg.setText("완료: " + (out.splitlines()[-1] if out else " ".join(args)))
         elif code in (126, 127) and not WINDOWS:

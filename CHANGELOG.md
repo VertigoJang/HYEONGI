@@ -3,6 +3,17 @@
 ## 3.0.0 (in testing)
 
 **Recording a practice as attack data**
+- rc55: the app has the recording as a button, and looking needs no root.
+  - "실습 데이터 모으기" is shown only while practice mode is on. It asks for the
+    attack's name, the lab's interface (the loopback and the interfaces HYEONGI watches
+    are not offered), the attacker (this host's address on that interface is filled in)
+    and the victims, and runs `practice record` through pkexec like the other buttons.
+    While a recording is going on the button ends it and shows what `record stop` printed.
+  - `hyeongi practice status` and `hyeongi practice records` no longer ask for root:
+    they only read. rc54's README already showed `records` without sudo, and it was
+    refused.
+  - The button was checked with Qt's offscreen platform only, not on a desktop.
+  - Tests: 3 more (99).
 - rc54: `hyeongi practice record NAME -i IFACE [--attacker IP] [--victim IP ...]`,
   `practice record stop`, `practice records`. Attack data had to be captured by hand
   (tcpdump, then remembering who attacked whom); the lab data of 11-12 came to 43

@@ -79,6 +79,8 @@ menu() {
     ${CYAN}report${RST}            run LLM triage now and show the report ${DIM}(root)${RST}
     ${CYAN}pause${RST} / ${CYAN}resume${RST}    stop / restart training-data collection ${DIM}(attack practice; root)${RST}
     ${CYAN}practice${RST} start|end  stop HYEONGI fully for practice, then restart + check ${DIM}(root)${RST}
+    ${CYAN}practice${RST} record NAME -i IFACE | record stop | records
+                      record a practice as attack data ${DIM}(root; records: no root)${RST}
     ${CYAN}stats${RST}             collection and detection summary
     ${CYAN}gui${RST}               open the desktop app
     ${CYAN}demo${RST} on IFACE|off  presentation mode on an isolated lab interface ${DIM}(root)${RST}
@@ -129,7 +131,9 @@ case "$cmd" in
   bench|benchmark)          exec bash benchmark/run_bench.sh "$@" ;;
   tune)                     exec python3 -m hyeongi.tune "$@" ;;
   pause|resume)             need_root; exec python3 -m hyeongi.collect "$cmd" "$@" ;;
-  practice)                 need_root; exec python3 -m hyeongi.ctl practice "$@" ;;
+  practice)
+    case "${1:-status}" in status|records) ;; *) need_root ;; esac      # those two only read
+    exec python3 -m hyeongi.ctl practice "$@" ;;
   stats)                    exec python3 -m hyeongi.status "$@" ;;
   gui|app)                  exec python3 -m hyeongi.gui "$@" ;;
   ctl)                      exec python3 -m hyeongi.ctl "$@" ;;

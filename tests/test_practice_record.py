@@ -131,3 +131,35 @@ def test_a_capture_that_is_not_one_is_not_counted(tmp_path):
     pcap(p, 3)
     assert practicerec.count_packets(str(p)) == 3
     assert practicerec.count_packets(str(tmp_path / "missing.pcap")) is None
+
+
+def test_the_interfaces_the_app_offers(rec):
+    c = config.load(config.DEFAULT_PATH)
+    assert practicerec.interfaces(c, ["lo", "wlan0", "vboxnet0", "virbr-meta3"]) == ["vboxnet0", "virbr-meta3"]
+    assert practicerec.interfaces(c, ["lo", "wlan0"]) == []         # nothing but the watched one: no lab is up
+
+
+def test_this_hosts_address_on_the_lab_network():
+    class Out:
+        def __init__(self, text):
+            self.stdout = text
+
+    assert practicerec.own_ipv4("vboxnet0", lambda *a, **k: Out("vboxnet0  UP  192.168.56.1/24 \n")) == "192.168.56.1"
+    assert practicerec.own_ipv4("vboxnet0", lambda *a, **k: Out("vboxnet0  DOWN \n")) == ""
+    assert practicerec.own_ipv4("nope", lambda *a, **k: Out("")) == ""
+
+
+def test_looking_needs_no_root_recording_does(rec, monkeypatch, capsys):
+    from hyeongi import ctl
+    monkeypatch.setattr(os, "geteuid", lambda: 1000)
+    monkeypatch.setattr(practice, "state", lambda: None)
+    for args in (["practice"], ["practice", "status"], ["practice", "records"]):
+        with pytest.raises(SystemExit) as e:
+            ctl.main(args)
+        assert e.value.code == 0, args
+    assert "no recordings yet" in capsys.readouterr().out
+    for args in (["practice", "record", "x", "-i", "vboxnet0"], ["practice", "record", "stop"], ["practice", "end"]):
+        with pytest.raises(SystemExit) as e:
+            ctl.main(args)
+        assert e.value.code not in (0, None), args
+    assert "needs root" in capsys.readouterr().err

@@ -213,7 +213,8 @@ def main(argv=None):
         print(__doc__, file=sys.stderr)
         return 2
     cmd, args = argv[0], argv[1:]
-    if cmd != "net" and not config.WINDOWS and os.geteuid() != 0:   # net is read-only
+    reads = cmd == "net" or (cmd == "practice" and (args[:1] or ["status"])[0] in ("status", "records"))
+    if not reads and not config.WINDOWS and os.geteuid() != 0:      # those only read
         die("needs root (the app asks for it through pkexec)")
     path = config.DEFAULT_PATH
     c = config.load(path)

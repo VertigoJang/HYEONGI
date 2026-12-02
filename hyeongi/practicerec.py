@@ -42,6 +42,33 @@ def _iface_exists(iface):
     return os.path.isdir(os.path.join("/sys/class/net", iface))
 
 
+def interfaces(c, names=None):
+    """Interfaces a practice can be recorded on: all but the loopback and the
+    ones HYEONGI watches. names: for tests; else what /sys/class/net lists."""
+    if names is None:
+        try:
+            names = os.listdir("/sys/class/net")
+        except OSError:
+            names = []
+    skip = watched(c) | {"lo"}
+    return sorted(n for n in names if n not in skip)
+
+
+def own_ipv4(iface, run=subprocess.run):
+    """This host's IPv4 address on an interface ("" if it has none): in a lab on a
+    host-only network that is the attacker's address."""
+    try:
+        out = run(["ip", "-4", "-br", "addr", "show", "dev", iface], capture_output=True, text=True).stdout
+    except OSError:
+        return ""
+    for word in out.split()[2:]:
+        try:
+            return str(ipaddress.ip_interface(word).ip)
+        except ValueError:
+            continue
+    return ""
+
+
 def _alive(pid):
     try:
         with open(f"/proc/{pid}/comm", encoding="utf-8") as f:
