@@ -98,3 +98,12 @@ def test_demo_on_refuses_during_practice_mode(monkeypatch, tmp_path):
         demo.on("lo")
     assert "practice mode is on since 2026-11-24 11:21:11" in str(stopped.value)
     assert not (tmp_path / "demo").exists()     # nothing was started or written
+
+
+def test_end_stops_a_recording_that_is_still_going_on(end_practice, monkeypatch):
+    from hyeongi import practicerec
+    stopped = []
+    monkeypatch.setattr(practicerec, "running", lambda: {"name": "nmap-syn", "iface": "vboxnet0"})
+    monkeypatch.setattr(practicerec, "stop", lambda: stopped.append(True) or 0)
+    end_practice("active", ALL_UNITS)
+    assert stopped == [True]

@@ -16,6 +16,9 @@ the caller reaches a shell.
   hyeongi ctl untrust-here          remove this network from the trusted list
   hyeongi ctl practice start [--target IP] [memo]   stop everything for attack practice
   hyeongi ctl practice end          start again and check the training data is clean
+  hyeongi ctl practice record NAME -i IFACE [--attacker IP] [--victim IP]   record the practice
+  hyeongi ctl practice record stop  (attack data, kept apart from the benign data)
+  hyeongi ctl practice records      the recordings so far
   hyeongi ctl name-here <name>      name THIS network (e.g. home, school) in the flow logs'
                                       `net` column, so training data can be split by network
   hyeongi ctl unname-here           drop the name; flows here get the automatic gw-xxxxxxxx tag

@@ -5,6 +5,9 @@ bring it back and check that nothing from the practice reached the training data
   hyeongi practice end
   hyeongi practice status
   hyeongi practice scrub IP         remove flow rows with that address (if end found any)
+  hyeongi practice record NAME -i IFACE [--attacker IP] [--victim IP ...]
+  hyeongi practice record stop      record the practice as attack data (hyeongi.practicerec)
+  hyeongi practice records          the recordings so far
 
 start
   1. remembers whether hyeongi-capture (raw packet capture) was running, and
@@ -189,6 +192,10 @@ def end():
         print("[=] not in practice mode")
         return 0
     c = config.load(config.DEFAULT_PATH)
+    from hyeongi import practicerec
+    if practicerec.running():                         # a recording belongs to the practice: end it first
+        print("[=] a practice recording was still going on; stopping it")
+        practicerec.stop()
     t1 = time.time()
     os.unlink(STATE)                                  # lets a waiting hyeongid go on
     if config.WINDOWS:
@@ -292,6 +299,19 @@ def main(argv=None):
         return end()
     if cmd == "status":
         return status()
+    if cmd in ("record", "records"):
+        from hyeongi import practicerec
+        if not config.WINDOWS and os.geteuid() != 0 and not (cmd == "records"):
+            print("[x] recording needs root: sudo hyeongi practice record ...", file=sys.stderr)
+            return 2
+        try:
+            return practicerec.records() if cmd == "records" else practicerec.main(rest, state())
+        except practicerec.Refused as e:
+            print(f"[x] {e}", file=sys.stderr)
+            return 2
+        except ValueError as e:
+            print(f"[x] not an IP address: {e}", file=sys.stderr)
+            return 2
     if cmd == "scrub" and len(rest) == 1:
         try:
             return scrub(rest[0])

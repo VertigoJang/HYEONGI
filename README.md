@@ -202,6 +202,16 @@ hyeongi stats                          # 터미널에서 같은 요약 보기
 어느 쪽이든 패킷 내용은 저장하지 않습니다. 공격 트래픽은 외부와 분리된 실습망에서 따로
 수집해야 합니다.
 
+실습 모드에서는 공격 실습을 그대로 공격 데이터로 남길 수 있습니다. 실습망의 인터페이스를
+지정해 녹화하면 패킷 헤더와 함께 공격 이름, 공격자와 피해자 주소가 기록됩니다. 정상
+데이터와는 다른 폴더(`/var/lib/hyeongi/attack`)에 저장됩니다.
+
+```bash
+sudo hyeongi practice record nmap-syn -i vboxnet0 --attacker 192.168.56.1 --victim 192.168.56.101
+sudo hyeongi practice record stop
+hyeongi practice records
+```
+
 ```bash
 python3 -m ml.make_dataset --flows "/var/lib/hyeongi/flows/*.csv" --label 0 --out ~/hyeongi-data/benign.csv
 python3 -m ml.make_dataset --pcap ~/hyeongi-data/attack.pcap --attacker-ip <공격자 IP> --this-host <이 컴퓨터 IP> --out ~/hyeongi-data/attack.csv

@@ -2,6 +2,26 @@
 
 ## 3.0.0 (in testing)
 
+**Recording a practice as attack data**
+- rc54: `hyeongi practice record NAME -i IFACE [--attacker IP] [--victim IP ...]`,
+  `practice record stop`, `practice records`. Attack data had to be captured by hand
+  (tcpdump, then remembering who attacked whom); the lab data of 11-12 came to 43
+  different rows, and a first hand-made round on 12-01 showed what a few minutes of
+  practice give (236 different rows, most of them from the one attack that talks to a
+  service).
+  - Only while practice mode is on: HYEONGI is stopped then and collects nothing, so a
+    recording cannot mix with the benign data. It goes to `<data>/attack/`, apart from
+    the flow logs and the header capture.
+  - Packet headers only (tcpdump, 128 bytes a packet, like `hyeongi-capture`), and a
+    note next to each capture: name, interface, time, attacker and victims. `record
+    stop` prints the `ml.make_dataset` line that turns the capture into attack rows.
+  - An interface HYEONGI watches (config `ml.iface`, `xdp.iface`) is refused: it
+    carries this host's ordinary traffic and its neighbours'. `--allow-watched`
+    overrides.
+  - `practice end` stops a recording that is still going on, before it starts HYEONGI.
+- Not tested on a real system: the tests use a stand-in for tcpdump.
+- Tests: 9 more (96).
+
 **Probes without a SYN**
 - rc53: FIN, NULL and Xmas scans are judged again. Since rc46 a TCP record without a
   SYN whose start was not seen is "mid" and is not classified, which left out every
