@@ -19,6 +19,11 @@ How it works
     the kernel allocates an skb.
 
 Wi-Fi drivers usually lack native XDP, so the default mode is "generic".
+
+At boot the interface may not exist yet: network-online.target can be reached
+before a USB Wi-Fi stick is found and renamed (seen on a Debian 13 mini PC: the
+unit started 6 s before the stick's interface existed, "invalid devname"). `load`
+therefore waits for the interface (IFACE_WAIT seconds) before attaching.
 Requires: clang, bpftool, libbpf headers (RHEL: clang bpftool libbpf-devel).
 """
 import argparse
@@ -56,6 +61,23 @@ def need(tool, pkg):
 
 
 IFACE_FILE = "/run/hyeongi-xdp.iface"   # where the program is attached right now: "iface mode"
+IFACE_WAIT = 60                          # seconds `load` waits for the interface to appear
+
+
+def wait_for_iface(iface, timeout=IFACE_WAIT, sleep=time.sleep, clock=time.monotonic):
+    """True once /sys/class/net/<iface> exists, False if it did not appear
+    within `timeout` seconds. Says once that it is waiting."""
+    path = f"/sys/class/net/{iface}"
+    end = clock() + timeout
+    said = False
+    while not os.path.exists(path):
+        if clock() >= end:
+            return False
+        if not said:
+            print(f"[*] waiting up to {timeout} s for interface {iface} to appear", flush=True)
+            said = True
+        sleep(1)
+    return True
 
 
 def loaded():
@@ -87,10 +109,15 @@ def build():
     print(f"[+] built {OBJ}")
 
 
-def load(iface, mode="generic"):
+def load(iface, mode="generic", wait=IFACE_WAIT, sleep=time.sleep):
     need("bpftool", "bpftool")
     if mode not in ATTACH:
         sys.exit(f"[x] mode must be one of {list(ATTACH)}")
+    if not iface:
+        sys.exit("[x] no interface: set xdp.iface in /etc/hyeongi/hyeongi.yaml or pass --iface")
+    if not wait_for_iface(iface, wait, sleep):
+        sys.exit(f"[x] interface {iface} did not appear within {wait} s "
+                 "(check xdp.iface in /etc/hyeongi/hyeongi.yaml: ip -br link)")
     keep = []
     if loaded():
         if has_ipv6():

@@ -2,6 +2,25 @@
 
 ## 3.0.0 (in testing)
 
+**XDP at boot with a USB Wi-Fi stick**
+- rc56: `hyeongi-xdp` failed at every boot on the mini PC (Debian 13, USB Wi-Fi
+  stick, generic XDP): network-online.target was reached 6 s before the stick's
+  interface existed, and `bpftool net attach` answered "invalid devname". Attached by
+  hand a minute later it worked. Laptops with built-in Wi-Fi did not show it, the
+  interface is there early.
+  - `hyeongi.xdp load` waits up to 60 s for the interface (`/sys/class/net/<iface>`),
+    says once that it waits, and gives up with the reason and the config key to check.
+    An empty interface is refused with the same hint.
+  - The unit tries a failed load again after 10 s (Restart=on-failure), at most 5
+    times in 5 minutes, so a stick that needs longer still ends up attached.
+  - Why it matters before enforcement is on: with `enforce: true`, hyeongid exits
+    with status 2 when the XDP backend is not loaded and is not restarted then
+    (RestartPreventExitStatus=2), so a failed XDP unit at boot would have left
+    HYEONGI without its daemon.
+  - An installed unit is a copy: run `sudo bash packaging/install-xdp.sh --iface IF
+    --mode generic` again after pulling, to get the new one.
+  - Tests: 4 more (103).
+
 **Recording a practice as attack data**
 - rc55: the app has the recording as a button, and looking needs no root.
   - "실습 데이터 모으기" is shown only while practice mode is on. It asks for the

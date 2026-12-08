@@ -6,6 +6,8 @@ Description=HYEONGI XDP enforcement (eBPF blocklist on the NIC)
 After=network-online.target
 Wants=network-online.target
 Before=hyeongid.service
+StartLimitIntervalSec=300
+StartLimitBurst=5
 
 [Service]
 Type=oneshot
@@ -13,6 +15,8 @@ RemainAfterExit=yes
 WorkingDirectory=__ROOT__
 ExecStart=/usr/bin/python3 -m hyeongi.xdp load
 ExecStop=/usr/bin/python3 -m hyeongi.xdp unload
+Restart=on-failure
+RestartSec=10
 
 [Install]
 WantedBy=multi-user.target
