@@ -8,9 +8,21 @@
 | RHEL 10.3 | 실제 컴퓨터 (확인 완료) | Snort 3 | XDP |
 | Windows 11 | 실제 컴퓨터 | Suricata | Windows Defender 방화벽 |
 | Windows 10 | VirtualBox | Suricata | Windows Defender 방화벽 |
-| Debian | VirtualBox | Suricata | nftables, XDP(generic) |
-| Arch | VirtualBox | Suricata 또는 Snort 3(AUR) | nftables, XDP(generic) |
+| Debian 13 | 실제 컴퓨터 (확인 완료) | Suricata 7.0 | XDP(generic) |
+| Arch 계열 (Omarchy) | 실제 컴퓨터 (확인 완료) | Suricata 8.0(AUR) | XDP(generic) |
 | openSUSE | VirtualBox | Suricata | nftables, XDP(generic) |
+
+"확인 완료"의 범위는 다음과 같습니다.
+
+- RHEL 10.3: 노트북에서 Snort 3와 XDP로 사용했습니다.
+- Debian 13: 미니 PC(USB 무선 랜카드)에서 2026년 12월 8일부터 수집용으로 가동하고 있습니다.
+  2026년 12월 10일 자체 시험 결과는 통과 20, 경고 1(Ollama 없음), 실패 0입니다.
+- Arch 계열: 노트북(Omarchy, 내장 무선 랜카드)에서 가동하고 있습니다. 2026년 12월 10일 자체
+  시험 결과는 통과 22, 경고 0, 실패 0입니다.
+
+Debian 13과 Arch 계열에서는 `enforce: false`로만 돌렸습니다. 차단 목록에 넣고 지우는 과정은
+자체 시험으로 확인했지만, 탐지기가 정한 차단을 실제로 집행하며 오래 돌린 적은 없습니다. 두
+환경 모두 nftables 집행과 native XDP는 시험하지 않았습니다.
 
 ## VirtualBox 설정
 

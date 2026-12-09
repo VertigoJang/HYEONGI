@@ -2,6 +2,15 @@
 
 ## 3.0.0 (in testing)
 
+**Where it has been checked**
+- rc59: docs only. README and docs/linux.md said RHEL 10.2 and 10.3 were the only
+  environments checked; docs/testing.md listed Debian and Arch as VirtualBox tests still
+  to do. Both run on real hardware by now: Debian 13 on the mini PC (collecting since
+  2026-12-08) and an Arch-based laptop (Omarchy). selftest.sh on 2026-12-10: Debian 20
+  pass, 1 warn (no Ollama), 0 fail; Omarchy 22 pass, 0 fail. docs/testing.md says what
+  "checked" covers and what it does not: `enforce: false` only, no nftables enforcement
+  and no native XDP on these two. openSUSE and Windows are still untested.
+
 **Suricata on Arch: the install hint and the alert test were wrong**
 - rc58: no change to detection or blocking; an installer hint, the docs and a test.
   Found while putting Suricata on the test laptop (Omarchy, BlackArch repository
