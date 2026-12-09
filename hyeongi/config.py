@@ -84,9 +84,11 @@ DEFAULTS = {
     # CSV (a few hundred bytes per flow, versus megabytes of raw packets).
     # enabled: true / false / auto (= on when nfstream is installed).
     # rows_per_file x keep bounds the disk use (~20 MB per 50000 rows): the oldest
-    # files go when all of them together take more than `keep` full files would.
+    # files go when all of them together take more than `keep` full files would
+    # (logged, and listed in <dir>/pruned.log); keep: 0 deletes none. Under
+    # min_free_mb free on the disk, no rows are written until there is room again.
     "capture": {"enabled": "auto", "dir": "/var/lib/hyeongi/flows",
-                "rows_per_file": 50000, "keep": 100},
+                "rows_per_file": 50000, "keep": 100, "min_free_mb": 2048},
     "daemon": {"expiry_interval": 60, "triage_interval": 3600},
 }
 

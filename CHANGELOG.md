@@ -2,6 +2,26 @@
 
 ## 3.0.0 (in testing)
 
+**Flow logs: no silent loss of training data; scrub during a practice**
+- rc57: the flow logs are the training data, and the oldest of them were deleted
+  without a word once all of them took more than `capture.keep` full files.
+  - Every deletion is logged by hyeongid and listed in `<flows dir>/pruned.log`
+    (time, file, bytes, keep).
+  - `keep: 0` deletes none, for a host that only collects (the mini PC has 100 GB free).
+  - New `capture.min_free_mb` (default 2048): with less free disk than that, no rows
+    are written until there is room again; hyeongid says when it stops and when it goes
+    on, with the number of flows not logged. Old logs are not deleted for it: what
+    filled the disk may be something else, and they are the data.
+  - FlowLogger's own default for `keep` was 40, the config's 100; both are 100 now
+    (the daemon always passed the config's value).
+- rc57: `practice scrub` during a practice made `practice end` fail two checks: scrub
+  rewrites the file, so it looked changed and "written during the practice" (test
+  laptop, 2026-12-09: a scrub 3 minutes into the practice). In practice mode scrub
+  now notes in practice.json how it left each file, and `end` counts such a file as
+  unchanged while it is exactly that (time and size). Written after scrub, it still
+  fails.
+  - Tests: 6 more (109).
+
 **XDP at boot with a USB Wi-Fi stick**
 - rc56: `hyeongi-xdp` failed at every boot on the mini PC (Debian 13, USB Wi-Fi
   stick, generic XDP): network-online.target was reached 6 s before the stick's

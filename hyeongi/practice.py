@@ -4,7 +4,8 @@ bring it back and check that nothing from the practice reached the training data
   hyeongi practice start [--target IP ...] [memo...]
   hyeongi practice end
   hyeongi practice status
-  hyeongi practice scrub IP         remove flow rows with that address (if end found any)
+  hyeongi practice scrub IP         remove flow rows with that address (during the
+                                    practice, or after end found some)
   hyeongi practice record NAME -i IFACE [--attacker IP] [--victim IP ...]
   hyeongi practice record stop      record the practice as attack data (hyeongi.practicerec)
   hyeongi practice records          the recordings so far
@@ -31,7 +32,9 @@ end
      stays paused: that pause is not the practice's to end (hyeongi resume)
   3. checks: services up, XDP attached again (backend xdp), the newest flow log
      from before start unchanged, no flow log written during the practice, and
-     (with --target) no flow row with a target address
+     (with --target) no flow row with a target address. A file that `practice
+     scrub` rewrote during the practice counts as unchanged as long as it is
+     exactly what scrub left (same time and size); written after that, it is not
   4. writes the result to practice.log; the exit code is 1 if a check failed
 
 Pausing alone (hyeongi pause) keeps detection running; practice mode is for
@@ -91,6 +94,32 @@ def _rows_with(path, ip):
     return n
 
 
+def _stat(path):
+    st = os.stat(path)
+    return {"mtime": st.st_mtime, "size": st.st_size}
+
+
+def _scrubbed_note(rewritten):
+    """In practice mode, remember the files scrub rewrote and how it left them,
+    so that `end` does not take scrub's own writing for traffic during the practice."""
+    s = state()
+    if not s or not rewritten:
+        return
+    s.setdefault("scrubbed", {}).update(rewritten)
+    tmp = STATE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(s, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, STATE)
+
+
+def _as_left(path, rec):
+    """True if `path` is exactly as `rec` ({mtime, size}) says it was left."""
+    try:
+        return bool(rec) and _stat(path) == {"mtime": rec["mtime"], "size": rec["size"]}
+    except (OSError, KeyError, TypeError):
+        return False
+
+
 def scrub(ip):
     """Remove flow rows whose src_ip or dst_ip is `ip` from every flow log except
     the newest one while hyeongid is running (it is still being written)."""
@@ -101,7 +130,7 @@ def scrub(ip):
     files = _flow_files(c)
     if files and _active("hyeongid") == "active":
         files = files[:-1]
-    ip, total = norm_ip(ip), 0
+    ip, total, rewritten = norm_ip(ip), 0, {}
     for f in files:
         if not _rows_with(f, ip):
             continue
@@ -115,8 +144,10 @@ def scrub(ip):
             csv.writer(fh).writerows(keep)
         os.chmod(f + ".tmp", st.st_mode & 0o777)
         os.replace(f + ".tmp", f)
+        rewritten[os.path.basename(f)] = _stat(f)
         total += len(rows) - len(keep)
         print(f"  {os.path.basename(f)}: {len(rows) - len(keep)} rows removed")
+    _scrubbed_note(rewritten)
     _log(f"scrub {ip}: {total} rows")
     print(f"[+] removed {total} flow rows with {ip}")
     return 0
@@ -238,12 +269,16 @@ def end():
         check(not paused(), "training-data collection resumed" if not paused() else "collection still paused")
     t0 = s["start_epoch"]
     files = _flow_files(c)
+    scrubbed = s.get("scrubbed") or {}
     last = s.get("last_flow")
     if last:
         p = os.path.join(c["capture"]["dir"], last["name"])
         same = os.path.exists(p) and os.path.getmtime(p) == last["mtime"] and os.path.getsize(p) == last["size"]
-        check(same, f"flow log from before the practice unchanged ({last['name']})")
-    during = [os.path.basename(f) for f in files if t0 < os.path.getmtime(f) < t1]
+        by_scrub = not same and _as_left(p, scrubbed.get(last["name"]))
+        check(same or by_scrub, f"flow log from before the practice unchanged ({last['name']})"
+              + (" - rewritten only by practice scrub" if by_scrub else ""))
+    during = [os.path.basename(f) for f in files if t0 < os.path.getmtime(f) < t1
+              and not _as_left(f, scrubbed.get(os.path.basename(f)))]
     check(not during, "no flow log written during the practice" if not during
           else "flow logs written during the practice: " + ", ".join(during))
     for t in s.get("targets", []):

@@ -169,7 +169,7 @@ def main():
             if cap.get("enabled"):
                 from hyeongi.flowlog import FlowLogger
                 logger = FlowLogger(cap["dir"], int(cap.get("rows_per_file", 50000)),
-                                    int(cap.get("keep", 100)))
+                                    int(cap.get("keep", 100)), int(cap.get("min_free_mb", 2048)))
                 _closers.append(logger.close)
                 log.info(f"flow logging -> {cap['dir']}")
             from hyeongi.netinfo import Direction

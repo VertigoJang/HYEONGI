@@ -57,7 +57,11 @@ capture:                  # flow features for ML training data, as CSV (no paylo
   dir: /var/lib/hyeongi/flows
   rows_per_file: 50000    # ~20 MB per file
   keep: 100               # disk budget in full files (~2 GB, several million flows): the
-                          # oldest logs are deleted only when all of them exceed it
+                          # oldest logs are deleted only when all of them exceed it, and
+                          # every deletion is logged and listed in <dir>/pruned.log.
+                          # 0 = never delete (a host that only collects)
+  min_free_mb: 2048       # under this much free disk, no rows are written until there is
+                          # room again; old logs are not deleted for it
 
 triage:                   # "Inspection": read-only LLM review of flagged IPs (local Ollama); never blocks or unblocks
   enabled: true

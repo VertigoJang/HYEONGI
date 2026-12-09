@@ -1,7 +1,10 @@
-"""The flow log writes the `part` column, and old files are deleted for the
-disk they take, not for how many there are."""
+"""The flow log writes the `part` column; old files are deleted for the disk
+they take, not for how many there are, never silently, and never with keep: 0;
+a nearly full disk stops the writing instead of deleting training data."""
 import csv
+import logging
 import os
+import shutil
 import types
 
 from hyeongi import flowlog
@@ -52,7 +55,7 @@ def test_the_oldest_files_go_when_the_budget_is_exceeded(tmp_path):
     log = flowlog.FlowLogger(str(tmp_path), rows_per_file=10, keep=2)
     log.write(a_flow())
     log.close()
-    left = sorted(os.listdir(tmp_path))
+    left = sorted(f for f in os.listdir(tmp_path) if f.startswith("flows-"))
     assert "flows-20261112-130000.csv" not in left and "flows-20261112-130001.csv" not in left
     assert "flows-20261112-130002.csv" in left and "flows-20261112-130003.csv" in left
     assert sum(os.path.getsize(tmp_path / f) for f in left) <= budget
@@ -60,8 +63,59 @@ def test_the_oldest_files_go_when_the_budget_is_exceeded(tmp_path):
 
 def test_the_file_being_written_is_never_deleted(tmp_path):
     old_file(tmp_path, "flows-20261112-130000.csv", 50000)
-    log = flowlog.FlowLogger(str(tmp_path), rows_per_file=10, keep=0)   # a budget of nothing
+    log = flowlog.FlowLogger(str(tmp_path), rows_per_file=1, keep=1)    # a budget of 400 bytes
     log.write(a_flow())
     log.close()
-    (name,) = os.listdir(tmp_path)
+    (name,) = [f for f in os.listdir(tmp_path) if f.startswith("flows-")]
     assert name != "flows-20261112-130000.csv" and len(rows(tmp_path / name)) == 1
+
+
+def test_a_deletion_is_logged_and_listed(tmp_path, caplog):
+    for i in range(3):
+        old_file(tmp_path, "flows-20261112-13000%d.csv" % i, 3000)
+    with caplog.at_level(logging.WARNING, logger="hyeongi"):
+        log = flowlog.FlowLogger(str(tmp_path), rows_per_file=10, keep=1)   # 4000 bytes
+        log.write(a_flow())
+        log.close()
+    listed = (tmp_path / "pruned.log").read_text().splitlines()
+    assert [line.split()[1] for line in listed] == ["flows-20261112-130000.csv", "flows-20261112-130001.csv",
+                                                    "flows-20261112-130002.csv"]
+    assert all(line.endswith("3000 keep=1") for line in listed)
+    assert sum("deleted the oldest flow log" in r.getMessage() for r in caplog.records) == 3
+
+
+def test_keep_0_deletes_nothing(tmp_path):
+    for i in range(5):
+        old_file(tmp_path, "flows-20261112-13000%d.csv" % i, 50000)
+    log = flowlog.FlowLogger(str(tmp_path), rows_per_file=1, keep=0)
+    log.write(a_flow())
+    log.close()
+    assert len([f for f in os.listdir(tmp_path) if f.startswith("flows-")]) == 6
+    assert not (tmp_path / "pruned.log").exists()
+
+
+def test_a_full_disk_stops_the_writing_and_deletes_nothing(tmp_path, monkeypatch, caplog):
+    old_file(tmp_path, "flows-20261112-130000.csv", 3000)
+    free = {"mb": 100}
+    monkeypatch.setattr(shutil, "disk_usage",
+                        lambda path: types.SimpleNamespace(free=free["mb"] * flowlog.MB))
+    now = {"t": 1000.0}
+    monkeypatch.setattr(flowlog.time, "monotonic", lambda: now["t"])
+    with caplog.at_level(logging.WARNING, logger="hyeongi"):
+        log = flowlog.FlowLogger(str(tmp_path), rows_per_file=1, keep=0, min_free_mb=2048)
+        log.write(a_flow())
+        log.write(a_flow())
+        assert os.listdir(tmp_path) == ["flows-20261112-130000.csv"]          # nothing written, nothing deleted
+        assert log.skipped == 2
+        free["mb"] = 5000
+        log.write(a_flow())                                                    # not looked at again yet
+        assert log.skipped == 3
+        now["t"] += flowlog.DISK_CHECK_S
+        log.write(a_flow())
+        log.close()
+    assert log.skipped == 0
+    msgs = [r.getMessage() for r in caplog.records]
+    assert any("flow logging stopped: 100 MB free" in m for m in msgs)
+    assert any("goes on" in m and "3 flows were not logged" in m for m in msgs)
+    written = [f for f in os.listdir(tmp_path) if f.startswith("flows-") and f != "flows-20261112-130000.csv"]
+    assert len(written) == 1 and len(rows(tmp_path / written[0])) == 1
