@@ -4,8 +4,8 @@
 #
 #   sudo bash packaging/use-suricata.sh [--eve /var/log/suricata/eve.json]
 #
-# Install and start Suricata with your package manager first; its packaged
-# service writes eve.json. This script points HYEONGI's ids/triage alert_file at
+# Install and start Suricata with your package manager first (Arch: from the AUR,
+# see docs/linux.md); its packaged service writes eve.json. This script points HYEONGI's ids/triage alert_file at
 # it (backup kept) and restarts the bridge. If hyeongi-ids (Snort) is installed,
 # it is stopped so only one IDS feeds the blocklist.
 

@@ -62,6 +62,7 @@ git clone https://github.com/VertigoJang/HYEONGI ~/hyeongi && cd ~/hyeongi
 sudo bash packaging/install-capture.sh
 sudo bash packaging/install-services.sh
 # 시그니처 탐지기: 배포판의 Suricata를 설치하고 suricata.yaml의 interface를 맞춘 뒤
+# (Arch는 AUR에서 설치합니다. docs/linux.md 참고)
 sudo suricata-update                      # 기본 규칙(ET Open) 받기
 sudo systemctl enable --now suricata
 sudo bash packaging/use-suricata.sh
@@ -103,6 +104,7 @@ python3 -m pytest -q tests
 | `test_practice_record.py` | 실습 녹화가 실습 모드에서만 되는지, HYEONGI가 보는 인터페이스를 거부하는지, 누가 누구를 공격했는지 적은 기록을 남기는지 |
 | `test_start_report.py` | `hyeongi start`가 실제로 시작된 서비스만 알리는지 |
 | `test_installers.py` | 실습 모드 중에 설치 스크립트가 서비스를 켜거나 부팅 시 시작을 되살리지 않는지 |
+| `test_pkg_hints.py` | 없는 명령을 알릴 때 그 배포판에 실제로 있는 설치 명령을 안내하는지 (Arch의 Suricata는 AUR) |
 | `test_flow_parts.py` | 긴 연결의 뒤쪽 조각을 접속을 건 쪽의 것으로 기록하는지, 서버의 응답을 밖에서 건 접속으로 읽지 않는지, 탐지기가 접속이 시작되는 조각만 판정하고 이 컴퓨터가 건 접속은 판정하지 않는지, SYN 없이 보내는 탐색(FIN, NULL, Xmas)을 판정하는지 |
 | `test_flowlog.py` | 흐름 기록에 `part` 열이 들어가는지, 작은 파일이 많다는 이유로 지워지지 않는지 |
 | `test_make_dataset.py` | 예전 기록의 `part`와 `dir`을 접속을 건 쪽 기준으로 다시 계산하는지, 방향이 적히지 않은 입력에서 이 컴퓨터의 주소를 바르게 찾는지 (pandas가 없으면 건너뜀) |
@@ -133,14 +135,31 @@ python3 -m pytest -q tests
 
 ## 경보 시험
 
-설치 직후에는 경보가 없어서 검토 단계를 확인할 수 없습니다. 널리 쓰이는 탐지 시험 주소에
-접속하면 Suricata의 기본 규칙(ET Open)이 경보를 하나 냅니다.
+설치 직후에는 경보가 없어서 Suricata의 경보가 HYEONGI까지 오는지 확인할 수 없습니다. 아래
+명령은 `uid=0(root)`라는 글자를 담은 UDP 패킷 하나를 문서 예시용 주소 `192.0.2.1`(RFC 5737,
+실제로 쓰는 곳이 없음)로 보냅니다. Suricata의 기본 규칙(ET Open) 가운데 이 글자를 찾는 규칙
+(sid 2100498)이 경보를 하나 냅니다. 바깥 사이트에 기대지 않으므로 인터넷이 없는 실습망에서도
+됩니다.
 
 ```bash
-curl -s http://testmynids.org/uid/index.html
-sleep 5
+bash -c 'echo "uid=0(root) gid=0(root) groups=0(root)" > /dev/udp/192.0.2.1/9'
+sleep 10
+sudo grep -c '"event_type":"alert"' /var/log/suricata/eve.json
+sudo journalctl -u hyeongid --since "-1 min" | grep -F "[skip]"
 sudo hyeongi report
 ```
 
-보고서에 경보 1건과 함께 차단 대상 IP가 나오면 탐지, 차단 목록, 검토가 이어져 동작하는
-것입니다. `enforce: false` 상태이므로 실제로 차단되지는 않습니다.
+- 경보 수가 1 늘어나면 Suricata가 패킷을 보고 규칙을 적용하는 것입니다.
+- `hyeongid` 기록에 `[skip]`과 이 컴퓨터의 주소가 나오면 HYEONGI가 그 경보를 읽은 것입니다.
+  패킷을 보낸 쪽이 이 컴퓨터 자신이라서 차단 대상에는 넣지 않고 예외로 기록합니다.
+- 보고서에는 경보 1건, 차단 대상 IP 0개로 나옵니다.
+
+이 시험은 경보가 HYEONGI까지 오는 길만 확인합니다. 차단 목록에 넣고 지우는 과정은 위의 자체
+시험이 확인하고, 차단 대상을 LLM이 검토하는 단계는 바깥 주소에서 온 경보가 있어야 볼 수
+있습니다.
+
+Suricata를 막 시작했다면 규칙을 다 읽을 때까지 기다린 뒤에 시험합니다.
+`/var/log/suricata/suricata.log`에 `Engine started`가 찍히면 준비된 것입니다.
+
+3.0.0rc57까지 이 문서가 안내한 시험 주소(`testmynids.org/uid/index.html`)는 2026년 12월에
+확인했을 때 시험용 내용 대신 일반 웹페이지를 돌려주어서 경보가 나지 않았습니다.

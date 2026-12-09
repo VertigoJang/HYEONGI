@@ -57,6 +57,14 @@ pkg_name() {
 # print "missing X -> <install command>" and exit unless the command exists
 need_cmd() {   # need_cmd <command> <logical package name>
   command -v "$1" >/dev/null 2>&1 && return 0
+  if [[ "$2" == suricata && "$(distro_family)" == arch ]]; then
+    # not in Arch's official repositories; pacman would answer "target not found",
+    # or take an old package of the same name from another repository (BlackArch)
+    echo "missing '$1'  ->  Suricata is in the AUR, not in Arch's repositories:  yay -S aur/suricata" >&2
+    echo "  (keep the aur/ prefix: a third-party repository such as BlackArch may carry an older 'suricata')" >&2
+    echo "  then follow docs/linux.md (interface, suricata-update, enable the service)" >&2
+    exit 1
+  fi
   echo "missing '$1'  ->  $(pkg_install_cmd) $(pkg_name "$2")" >&2
   [[ "$2" == libbpf && "$(distro_family)" == rhel ]] && \
     echo "  (RHEL: libbpf-devel is in the CodeReady Builder repo)" >&2

@@ -2,6 +2,25 @@
 
 ## 3.0.0 (in testing)
 
+**Suricata on Arch: the install hint and the alert test were wrong**
+- rc58: no change to detection or blocking; an installer hint, the docs and a test.
+  Found while putting Suricata on the test laptop (Omarchy, BlackArch repository
+  enabled, 2026-12-10).
+  - `use-suricata.sh` without Suricata answered `sudo pacman -S --needed suricata`.
+    Arch's own repositories have no such package; with BlackArch enabled the command
+    installs BlackArch's 6.0.20 (end of life, no systemd unit). The hint is now the
+    AUR one, `yay -S aur/suricata`, with the reason for the `aur/` prefix.
+  - docs/linux.md: the Arch steps as they worked (AUR build, interface,
+    suricata-update, config test, service and update timer), that the AUR helper does
+    not update a package it takes for a repository one, the -debug packages, the
+    memory Suricata used (about 480 MB with ET Open).
+  - docs/testing.md: the alert test asked for `http://testmynids.org/uid/index.html`.
+    That address answered with an ordinary web page (2026-12-10), so no alert. The test
+    is now one UDP packet with `uid=0(root)` to 192.0.2.1 (RFC 5737): no outside site.
+    The source is this host, so hyeongid logs `[skip]` and the report shows 1 alert and
+    0 IPs to block; the page says what that does and does not prove.
+  - Tests: 3 more (112).
+
 **Flow logs: no silent loss of training data; scrub during a practice**
 - rc57: the flow logs are the training data, and the oldest of them were deleted
   without a word once all of them took more than `capture.keep` full files.
