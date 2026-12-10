@@ -50,9 +50,16 @@ DEFAULTS = {
     #                                     ordinary connections to CDNs. Port
     #                                     *scans* against this host (122:1, 122:5,
     #                                     ...) still block.
+    #                  1:2016150          Suricata with ET Open: "ET INFO Session
+    #                                     Traversal Utilities for NAT (STUN Binding
+    #                                     Response)". The source is the STUN server
+    #                                     that answered this host (VPN, calls), not
+    #                                     an attacker. In two days it was every
+    #                                     would-block on both test machines (71
+    #                                     and 423).
     "ids": {"enabled": True, "alert_file": "/var/log/hyeongi/snort/alert_json.txt",
             "ignore_gids": [116, 119, 128, 129, 137], "ignore_rules": ["1:396", "1:399", "1:402", "1:408", "1:449", "1:451", "1:366", "1:384", "1:480", "1:29456",
-                             "122:3", "122:7", "122:19", "122:23"],
+                             "122:3", "122:7", "122:19", "122:23", "1:2016150"],
             # Snort renames a full alert file (100 MB) to <name>.<time>; keep this many
             "keep_rotated": 3,
             # payload signatures matching on these ports matched ciphertext: ignored there

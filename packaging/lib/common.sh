@@ -55,6 +55,15 @@ pkg_name() {
 }
 
 # print "missing X -> <install command>" and exit unless the command exists
+# hyeongi-ids (Snort) installed but not running: is that on purpose?
+#   $1 = output of `systemctl is-enabled hyeongi-ids`,  $2 = the configured alert file
+# use-suricata.sh disables the unit and leaves the file; alerts then come from
+# Suricata's eve.json. A unit that is still enabled, or whose alert file is the one
+# Snort writes, should be running.
+ids_unit_off_on_purpose() {
+  [[ "$1" == disabled && "$2" != /var/log/hyeongi/snort/* ]]
+}
+
 need_cmd() {   # need_cmd <command> <logical package name>
   command -v "$1" >/dev/null 2>&1 && return 0
   if [[ "$2" == suricata && "$(distro_family)" == arch ]]; then

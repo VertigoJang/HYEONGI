@@ -2,6 +2,24 @@
 
 ## 3.0.0 (in testing)
 
+**Suricata: the first rule that would have blocked servers this host asked**
+- rc60: the lists of alerts that never block were made with Snort; its numbers mean
+  nothing to Suricata rules, so with Suricata every alert from a public source led to
+  a block. Two days of dry-run on both test machines (2026-12-08 to 12-10): 71 and 423
+  would-blocks, every one from `1:2016150` "ET INFO Session Traversal Utilities for NAT
+  (STUN Binding Response)". The source of that alert is the STUN server answering this
+  host (port 3478; the same servers on both machines, which both run Tailscale), so
+  with `enforce: true` those servers would have been blocked for an hour at a time.
+  - `1:2016150` joins the default `ids.ignore_rules`; the triage still sees the alert.
+    Installed configs keep their own list: add "1:2016150" there.
+  - This is one rule seen in two days, not a review of ET Open. Before turning
+    `enforce` on with Suricata, count the would-blocks per rule in the daemon log.
+  - selftest.sh failed "hyeongi-ids installed but not active" forever after
+    use-suricata.sh, which disables the Snort unit and leaves its file. A disabled unit
+    whose alerts are read from another file is now reported as switched off, not as a
+    failure. Still a failure: the unit is enabled, or the alert file is Snort's.
+  - Tests: 4 more (116).
+
 **Where it has been checked**
 - rc59: docs only. README and docs/linux.md said RHEL 10.2 and 10.3 were the only
   environments checked; docs/testing.md listed Debian and Arch as VirtualBox tests still

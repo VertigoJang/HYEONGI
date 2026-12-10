@@ -36,3 +36,21 @@ def test_suricata_elsewhere_is_the_distro_package():
 
 def test_other_packages_on_arch_still_use_pacman():
     assert "sudo pacman -S --needed tcpdump" in hint("arch", "tcpdump")
+
+
+def off_on_purpose(enabled, alert):
+    script = '. "%s/packaging/lib/common.sh"\nids_unit_off_on_purpose "%s" "%s"\n' % (ROOT, enabled, alert)
+    return subprocess.run([BASH, "-c", script]).returncode == 0
+
+
+def test_snort_unit_disabled_and_alerts_from_suricata_is_not_a_failure():
+    assert off_on_purpose("disabled", "/var/log/suricata/eve.json")
+
+
+def test_snort_unit_still_enabled_should_be_running():
+    assert not off_on_purpose("enabled", "/var/log/suricata/eve.json")
+    assert not off_on_purpose("", "/var/log/suricata/eve.json")
+
+
+def test_snort_unit_disabled_but_its_alert_file_configured_is_a_failure():
+    assert not off_on_purpose("disabled", "/var/log/hyeongi/snort/alert_json.txt")

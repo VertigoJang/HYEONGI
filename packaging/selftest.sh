@@ -69,7 +69,10 @@ installed() { [[ -f "/etc/systemd/system/$1.service" ]]; }
   || fail "hyeongid not active -> journalctl -u hyeongid -n 30"
 for u in hyeongi-capture hyeongi-ids hyeongi-xdp; do
   if installed "$u"; then
-    [[ "$(unit_state $u)" == active ]] && pass "$u active" || fail "$u installed but not active -> journalctl -u $u -n 30"
+    if [[ "$(unit_state $u)" == active ]]; then pass "$u active"
+    elif [[ "$u" == hyeongi-ids ]] && ids_unit_off_on_purpose "$(systemctl is-enabled "$u" 2>/dev/null)" "$ALERT"; then
+      echo "  [ -- ] $u installed, switched off (alerts are read from $ALERT)"
+    else fail "$u installed but not active -> journalctl -u $u -n 30"; fi
   else
     case "$u" in
       hyeongi-xdp) [[ "$BACKEND" == xdp ]] && fail "backend is xdp but hyeongi-xdp is not installed" || echo "  [ -- ] $u not installed (backend $BACKEND)";;
