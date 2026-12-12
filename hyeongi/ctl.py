@@ -153,11 +153,25 @@ def _win_task(action):                       # action: Start | Stop
                    check=False)
 
 
+def installed_units():
+    """The units of UNITS systemd knows here. hyeongi-ids is Snort's: with Suricata
+    there is none, and a unit systemd does not know is not named to it (see
+    practice._installed)."""
+    out = []
+    for u in UNITS:
+        r = subprocess.run(["systemctl", "is-enabled", u], capture_output=True, text=True)
+        if r.stdout.strip() != "not-found":
+            out.append(u)
+    return out
+
+
 def start_all():
     """Start every HYEONGI service. systemd resolves order from their After=."""
     if config.WINDOWS:
         _win_task("Start"); return
-    subprocess.run(["systemctl", "start", *UNITS], check=False)
+    units = installed_units()
+    if units:
+        subprocess.run(["systemctl", "start", *units], check=False)
 
 
 def start_report(states, reason):
@@ -169,6 +183,9 @@ def start_report(states, reason):
     for u in UNITS:
         if u in up:
             continue
+        if states.get(u) == "not installed":
+            lines.append(f"    {u} not installed")
+            continue
         if u == "hyeongi-capture" and reason is not None:
             lines.append(f"    {u} not started: training-data collection is paused ({reason}); "
                          "it starts with: sudo hyeongi resume")
@@ -178,8 +195,11 @@ def start_report(states, reason):
 
 
 def unit_states():
-    out = {}
+    out, known = {}, installed_units()
     for u in UNITS:
+        if u not in known:
+            out[u] = "not installed"
+            continue
         r = subprocess.run(["systemctl", "is-active", u], capture_output=True, text=True)
         out[u] = r.stdout.strip() or "unknown"
     return out
@@ -191,7 +211,9 @@ def stop_all():
     manual `hyeongi flush`. Stopping only halts detection and new blocks."""
     if config.WINDOWS:
         _win_task("Stop"); return
-    subprocess.run(["systemctl", "stop", *UNITS], check=False)
+    units = installed_units()
+    if units:
+        subprocess.run(["systemctl", "stop", *units], check=False)
 
 
 def restart():

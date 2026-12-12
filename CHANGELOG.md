@@ -2,6 +2,25 @@
 
 ## 3.0.0 (in testing)
 
+**Practice mode on a host without the Snort unit**
+- rc61: `hyeongi-ids` is Snort's unit; a host whose alerts come from Suricata has none
+  (the Debian test machine never had one, the test laptop's was removed on 2026-12-10).
+  On the laptop that evening `practice start` reported "not fully stopped: hyeongi-xdp,
+  hyeongid, XDP pins": its one `systemctl stop` named the missing unit with the others,
+  and its output was thrown away. `practice end` then failed two checks: it wanted
+  `hyeongi-ids` to be active, and the flow log from before the practice had changed,
+  because the daemon that should have been stopped went on writing to it once collection
+  resumed. No data was mixed: collection was paused, and nothing was attacked.
+  - Practice mode stops, starts and checks only the units installed on this host, and
+    lists the others as "not installed". When Snort's unit is missing it also says that
+    the program writing the alert file is not HYEONGI's and keeps running.
+  - What systemctl complains about is shown instead of dropped.
+  - `hyeongi start` / `stop` name only installed units too, and `start` no longer
+    prints a warning for a unit that is not installed.
+  - Still open: practice mode does not stop Suricata, and nothing watches it on a host
+    without its own monitoring.
+  - Tests: 6 more (122).
+
 **Suricata: the first rule that would have blocked servers this host asked**
 - rc60: the lists of alerts that never block were made with Snort; its numbers mean
   nothing to Suricata rules, so with Suricata every alert from a public source led to

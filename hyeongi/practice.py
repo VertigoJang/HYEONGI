@@ -61,9 +61,13 @@ def _active(unit):
 
 
 def _systemctl(action, *units):
-    if not config.WINDOWS:
-        subprocess.run(["systemctl", action, *units], check=False,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    """One systemctl call (systemd orders the units by their After=). Returns what
+    systemctl complained about, "" if nothing: a failure here used to be thrown
+    away, and the practice then went on with HYEONGI still running."""
+    if config.WINDOWS or not units:
+        return ""
+    r = subprocess.run(["systemctl", action, *units], check=False, capture_output=True, text=True)
+    return ((r.stderr or r.stdout or f"exit {r.returncode}").strip() if r.returncode else "")
 
 
 def _enabled(unit):
@@ -175,7 +179,9 @@ def start(memo="", targets=()):
     for t in targets:
         ipaddress.ip_address(t)                       # refuse anything that is not an address
     cap = _active(CAPTURE)
-    boot = {u: _enabled(u) for u in CORE + (CAPTURE,)}
+    core, absent, capture = _units()
+    complaints = []
+    boot = {u: _enabled(u) for u in core + capture}
     on_boot = [u for u, e in boot.items() if e == "enabled"]
     before = pause_reason()                           # paused already: not ours to resume
     collect(["pause", "practice:", memo or "-"])
@@ -183,12 +189,12 @@ def start(memo="", targets=()):
         from hyeongi.ctl import stop_all
         stop_all()
     else:
-        if on_boot:
-            _systemctl("disable", *on_boot)           # a reboot must not bring them back
-        _systemctl("stop", *CORE, CAPTURE)
+        if on_boot:                                   # a reboot must not bring them back
+            complaints.append(("disable", _systemctl("disable", *on_boot)))
+        complaints.append(("stop", _systemctl("stop", *core, *capture)))
     time.sleep(2)
     from hyeongi import xdp
-    states = {u: _active(u) for u in CORE + (CAPTURE,)}
+    states = {u: _active(u) for u in core + capture}
     up = [u for u, st in states.items() if st == "active"]
     pins = os.path.exists(xdp.PIN_DIR) and bool(os.listdir(xdp.PIN_DIR))
     files = _flow_files(c)
@@ -203,6 +209,14 @@ def start(memo="", targets=()):
     print(f"[+] practice mode ON since {s['start']}: collection paused, HYEONGI stopped")
     for u, st in states.items():
         print(f"    {u:<18} {st}" + ("   (start at boot off until practice end)" if u in on_boot else ""))
+    for u in absent:
+        print(f"    {u:<18} not installed")
+    if "hyeongi-ids" in absent and c.get("ids", {}).get("alert_file"):
+        print(f"    alerts are read from {c['ids']['alert_file']}: the program writing that file is not "
+              "HYEONGI's and keeps running")
+    for action, why in complaints:
+        if why:
+            print(f"[!] systemctl {action}: {why.splitlines()[-1]}")
     print(f"    XDP pins           {'still there' if pins else 'gone'}")
     if last:
         print(f"    newest flow log    {last['name']} ({time.strftime('%H:%M:%S', time.localtime(last['mtime']))})")
@@ -215,6 +229,19 @@ def start(memo="", targets=()):
         return 1
     print("    end with: sudo hyeongi practice end")
     return 0
+
+
+def _installed(unit):
+    """False for a unit systemd does not know. hyeongi-ids is Snort's: a host whose
+    alerts come from Suricata has no such unit. On the test laptop (2026-12-10) the
+    `systemctl stop` that named it next to the others left all of them running."""
+    return config.WINDOWS or _enabled(unit) != "not-found"
+
+
+def _units():
+    """(core units installed here, core units not installed, capture unit or ())"""
+    core = tuple(u for u in CORE if _installed(u))
+    return core, tuple(u for u in CORE if u not in core), ((CAPTURE,) if _installed(CAPTURE) else ())
 
 
 def end():
@@ -235,8 +262,10 @@ def end():
     else:
         if s.get("enabled_before"):
             _systemctl("enable", *s["enabled_before"])
-        _systemctl("restart", "hyeongi-xdp")        # oneshot: restart = attach again
-        _systemctl("start", "hyeongi-ids", "hyeongid")
+        core = _units()[0]
+        if "hyeongi-xdp" in core:
+            _systemctl("restart", "hyeongi-xdp")    # oneshot: restart = attach again
+        _systemctl("start", *[u for u in ("hyeongi-ids", "hyeongid") if u in core])
     reason = pause_reason()
     kept = reason is not None and not reason.startswith("practice:")
     if not kept:                                      # the pause is the practice's own
@@ -251,9 +280,11 @@ def end():
         ok = ok and good
         lines.append(f"  [{'OK' if good else '!!'}] {text}")
 
-    states = {u: _active(u) for u in CORE}
+    core, absent, _ = _units()
+    states = {u: _active(u) for u in core}
     check(all(v == "active" for v in states.values()),
-          "services: " + ", ".join(f"{u} {v}" for u, v in states.items()))
+          "services: " + ", ".join([f"{u} {v}" for u, v in states.items()]
+                                   + [f"{u} not installed" for u in absent]))
     if s.get("enabled_before"):
         back = {u: _enabled(u) for u in s["enabled_before"]}
         check(all(v == "enabled" for v in back.values()),
