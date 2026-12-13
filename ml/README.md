@@ -25,6 +25,11 @@ another host started. `ml.make_dataset` infers it, but in a capture of two hosts
 it can pick the attacker. Name this host for lab captures:
 `--this-host 10.199.0.1`.
 
+A recording of a port scan is one flow per probe: a single SYN scan of all ports
+is over a hundred thousand one-packet flows. `--max-per-source 2000` keeps at
+most that many rows of each input, picked at random with a fixed seed, so one
+recording does not outweigh the rest of the training data (rc62).
+
 **CIC-IDS2017 (optional, broader coverage):** download the PCAPs and label by
 the documented attacker IPs. Note: external attacks are NAT'd through the
 firewall and appear in victim-side captures as `172.16.0.1`.

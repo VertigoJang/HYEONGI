@@ -119,7 +119,7 @@ python3 -m pytest -q tests
 | `test_pkg_hints.py` | 없는 명령을 알릴 때 그 배포판에 실제로 있는 설치 명령을 안내하는지 (Arch의 Suricata는 AUR) |
 | `test_flow_parts.py` | 긴 연결의 뒤쪽 조각을 접속을 건 쪽의 것으로 기록하는지, 서버의 응답을 밖에서 건 접속으로 읽지 않는지, 탐지기가 접속이 시작되는 조각만 판정하고 이 컴퓨터가 건 접속은 판정하지 않는지, SYN 없이 보내는 탐색(FIN, NULL, Xmas)을 판정하는지 |
 | `test_flowlog.py` | 흐름 기록에 `part` 열이 들어가는지, 작은 파일이 많다는 이유로 지워지지 않는지 |
-| `test_make_dataset.py` | 예전 기록의 `part`와 `dir`을 접속을 건 쪽 기준으로 다시 계산하는지, 방향이 적히지 않은 입력에서 이 컴퓨터의 주소를 바르게 찾는지 (pandas가 없으면 건너뜀) |
+| `test_make_dataset.py` | 예전 기록의 `part`와 `dir`을 접속을 건 쪽 기준으로 다시 계산하는지, 방향이 적히지 않은 입력에서 이 컴퓨터의 주소를 바르게 찾는지, `--max-per-source`가 입력마다 정한 수까지만 남기고 같은 명령에서 같은 행을 고르는지 (pandas가 없으면 건너뜀) |
 | `test_ml_records.py` | 학습과 평가가 기록을 남기는지, 학습에 쓴 파일로 평가하면 알리는지, 탐지기가 조치하는 행만 세는지, 같은 행이 반복된 데이터에서 서로 다른 행 수를 알리는지 (pandas, scikit-learn, joblib이 없으면 건너뜀) |
 | `conftest.py` | 가짜 bpftool과 그 응답 예시 |
 

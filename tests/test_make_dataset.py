@@ -165,3 +165,25 @@ def test_this_host_can_be_named(monkeypatch, tmp_path):
     unlabelled(tmp_path, scan)
     assert {d for _, _, d, _ in build(monkeypatch, tmp_path)} == {"out"}                       # the wrong end
     assert {d for _, _, d, _ in build(monkeypatch, tmp_path, "--this-host", ME)} == {"in"}
+
+
+def many(tmp_path, name, n, first_port):
+    write(tmp_path / name, [row(i, GUEST, 40000 + i, ME, first_port + i, "in", syn=1, packets=1, part="start")
+                            for i in range(n)], with_part=True)
+
+
+def test_max_per_source_keeps_at_most_that_many_rows_of_each_input(monkeypatch, tmp_path, capsys):
+    many(tmp_path, "flows-20261212-000000.csv", 50, 1000)       # a scan: 50 probes
+    many(tmp_path, "flows-20261213-000000.csv", 4, 2000)        # something small
+    rows = build(monkeypatch, tmp_path, "--max-per-source", "10")
+    ports = [int(r[1]) for r in rows]
+    assert len([p for p in ports if p < 2000]) == 10            # the big input is cut down
+    assert [p for p in ports if p >= 2000] == [2000, 2001, 2002, 2003]   # the small one is whole
+    assert ports == sorted(ports)                               # and the rows stay in order
+    assert "a random 10 of 50 by --max-per-source" in capsys.readouterr().out
+    assert build(monkeypatch, tmp_path, "--max-per-source", "10") == rows   # the same rows again
+
+
+def test_without_max_per_source_every_row_is_kept(monkeypatch, tmp_path):
+    many(tmp_path, "flows-20261212-000000.csv", 50, 1000)
+    assert len(build(monkeypatch, tmp_path)) == 50

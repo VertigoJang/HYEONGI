@@ -2,6 +2,22 @@
 
 ## 3.0.0 (in testing)
 
+**Attack data: one scan recording no longer outweighs everything else**
+- rc62: the first recording on the isolated lab network (2026-12-12, an nmap SYN scan of
+  the 1000 common ports and then of all 65535) was 133992 packets and became 133396
+  flows, every one labelled attack: a SYN scan is one packet per probe, and each probe is
+  a flow of its own. The benign inbound flows collected so far are a few hundred. Put
+  together, nearly all of the training data would be one kind of one-packet flow, which
+  feeds the bias found in November (small flows of one or two packets judged as attacks).
+  `class_weight="balanced"` in ml.train evens out attack against benign, not one kind of
+  attack against the others.
+  - `ml.make_dataset --max-per-source N` keeps at most N rows of each input (each PCAP or
+    flow file), picked at random after the other filters. The seed is fixed, so the same
+    command gives the same rows. The line printed for the input says how many were kept.
+  - Nothing changes without the option.
+  - Not measured yet: what N should be, and how much the limit changes the model.
+  - Tests: 2 more (124).
+
 **Practice mode on a host without the Snort unit**
 - rc61: `hyeongi-ids` is Snort's unit; a host whose alerts come from Suricata has none
   (the Debian test machine never had one, the test laptop's was removed on 2026-12-10).

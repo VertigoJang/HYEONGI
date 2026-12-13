@@ -46,6 +46,15 @@ whoever started the connection. The logs themselves are not changed, and
 Source: every row keeps the name of the input file it came from (`source`) and
 the time of its first packet in ms (`first_ms`), so a dataset can later be split
 by capture or by time instead of by random rows (ml.eval --by-source).
+
+Size: a recording of a port scan is one flow per probe, over a hundred thousand
+one-packet flows from a single scan of all ports. --max-per-source N keeps at
+most N rows of each input, picked at random with a fixed seed after the other
+filters, so that one recording does not outweigh the rest of the training data.
+It applies to every input of the call: make the benign dataset in another call.
+
+  python3 -m ml.make_dataset --pcap nmap-syn.pcap --attacker-ip 172.28.128.45 \
+      --this-host 172.28.128.39 --dir in --max-per-source 2000 --out attack-nmap-syn.csv
 """
 import argparse, ipaddress, os
 import numpy as np
@@ -56,6 +65,9 @@ from hyeongi.flowpart import Origins
 REPLAY_NEEDS = ("protocol", "src_port", "dst_port", "src2dst_syn_packets", "src2dst_ack_packets",
                 "src2dst_packets", "dst2src_syn_packets", "dst2src_packets", "dst2src_rst_packets",
                 "src2dst_rst_packets", "bidirectional_duration_ms")
+
+CAP_SEED = 42     # --max-per-source: the same rows every time, so a dataset can be made again
+
 
 def matcher(ips, nets):
     ipset = set(ips); nets = [ipaddress.ip_network(n) for n in nets]
@@ -184,8 +196,15 @@ def main():
     ap.add_argument("--no-replay", action="store_true",
                     help="keep `dir` as the inputs say and leave `part` empty for rows that have none "
                          "(default: work both out again, see Part above)")
+    ap.add_argument("--max-per-source", type=int, default=None, metavar="N",
+                    help="keep at most N rows of each input (each PCAP or flow file), picked at random "
+                         "with a fixed seed after the other filters. One recording of a port scan is "
+                         "over a hundred thousand one-packet flows; without a limit it outweighs "
+                         "everything else in the training data")
     ap.add_argument("--out", default="flows.csv")
     a = ap.parse_args()
+    if a.max_per_source is not None and a.max_per_source < 1:
+        ap.error("--max-per-source wants a number of rows, 1 or more")
     renames = {}
     for r in a.rename_net:
         old, sep, new = r.partition("=")
@@ -240,8 +259,11 @@ def main():
             df = df[df["dir"] == a.dir]
         if a.part:
             df = df[df["part"].isin(a.part)]
-        parts.append(df)
         kept = "" if len(df) == n0 else f" (kept {len(df)} of {n0} by network/direction/part)"
+        if a.max_per_source is not None and len(df) > a.max_per_source:
+            kept += f" (a random {a.max_per_source} of {len(df)} by --max-per-source)"
+            df = df.sample(n=a.max_per_source, random_state=CAP_SEED).sort_index()
+        parts.append(df)
         print(f"[+] {pc}: {len(df)} flows, attack={int(df['label'].sum())}{kept}{inferred}")
     out = pd.concat(parts, ignore_index=True)
     out.to_csv(a.out, index=False)
