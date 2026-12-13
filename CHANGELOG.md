@@ -2,6 +2,24 @@
 
 ## 3.0.0 (in testing)
 
+**Attack data cut the way the detector cuts it**
+- rc63: nfstream ends a flow record after `idle` seconds without a packet and cuts one
+  every `active` seconds. The live detector runs with ml.idle 15 and ml.active 120, and
+  the flow logs (the benign data) are its records. `ml.make_dataset` read PCAPs (the
+  attack data) with nfstream's own defaults, 120 and 1800. So a recorded connection of
+  ten minutes was one row with ten minutes of packets, while the detector would only
+  ever judge its first two minutes, and no benign row could be longer than 120 s: the
+  two classes differed in a way that has nothing to do with attacks, and a model could
+  learn "long means attack" from it. Found while counting the flows of the recordings
+  of 2026-12-13 (a slowed-down web scan: 12 connections over 589 s).
+  - `ml.make_dataset` reads PCAPs with ml.idle and ml.active of the configuration
+    defaults; `--idle` / `--active` change them, and the line printed for a PCAP names
+    the two. Flow logs are not touched: they were cut by the detector already.
+  - Datasets made from PCAPs before this must be made again. None had been used for
+    training since the recordings of 2026-12-12.
+  - Not measured yet: how much the rows of the recordings change.
+  - Tests: 2 more (126).
+
 **Attack data: one scan recording no longer outweighs everything else**
 - rc62: the first recording on the isolated lab network (2026-12-12, an nmap SYN scan of
   the 1000 common ports and then of all 65535) was 133992 packets and became 133396

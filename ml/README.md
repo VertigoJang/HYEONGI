@@ -25,6 +25,11 @@ another host started. `ml.make_dataset` infers it, but in a capture of two hosts
 it can pick the attacker. Name this host for lab captures:
 `--this-host 10.199.0.1`.
 
+A PCAP is cut into records the way the live detector cuts them (`ml.idle` 15 s,
+`ml.active` 120 s; rc63), so a recording and a flow log describe the same kind
+of record. If the host's `hyeongi.yaml` changes the two, pass `--idle` and
+`--active`.
+
 A recording of a port scan is one flow per probe: a single SYN scan of all ports
 is over a hundred thousand one-packet flows. `--max-per-source 2000` keeps at
 most that many rows of each input, picked at random with a fixed seed, so one

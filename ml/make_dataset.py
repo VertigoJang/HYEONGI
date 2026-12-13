@@ -47,6 +47,11 @@ Source: every row keeps the name of the input file it came from (`source`) and
 the time of its first packet in ms (`first_ms`), so a dataset can later be split
 by capture or by time instead of by random rows (ml.eval --by-source).
 
+Cut: nfstream ends a flow record after `idle` seconds without a packet and
+every `active` seconds. The live detector and the flow logs use ml.idle and
+ml.active (15 and 120); PCAPs are read with the same two, so that a recording
+and a flow log describe the same kind of record. --idle / --active change them.
+
 Size: a recording of a port scan is one flow per probe, over a hundred thousand
 one-packet flows from a single scan of all ports. --max-per-source N keeps at
 most N rows of each input, picked at random with a fixed seed after the other
@@ -59,6 +64,7 @@ It applies to every input of the call: make the benign dataset in another call.
 import argparse, ipaddress, os
 import numpy as np
 import pandas as pd
+from hyeongi.config import DEFAULTS
 from hyeongi.features import FEATURES
 from hyeongi.flowpart import Origins
 
@@ -196,6 +202,13 @@ def main():
     ap.add_argument("--no-replay", action="store_true",
                     help="keep `dir` as the inputs say and leave `part` empty for rows that have none "
                          "(default: work both out again, see Part above)")
+    ap.add_argument("--idle", type=int, default=DEFAULTS["ml"]["idle"], metavar="S",
+                    help="PCAPs: end a flow record after S seconds without a packet (default: ml.idle of "
+                         "the configuration defaults, what the live detector uses)")
+    ap.add_argument("--active", type=int, default=DEFAULTS["ml"]["active"], metavar="S",
+                    help="PCAPs: cut a flow record every S seconds (default: ml.active of the "
+                         "configuration defaults). Give both as the host's hyeongi.yaml has them, "
+                         "if it changes them")
     ap.add_argument("--max-per-source", type=int, default=None, metavar="N",
                     help="keep at most N rows of each input (each PCAP or flow file), picked at random "
                          "with a fixed seed after the other filters. One recording of a port scan is "
@@ -205,6 +218,8 @@ def main():
     a = ap.parse_args()
     if a.max_per_source is not None and a.max_per_source < 1:
         ap.error("--max-per-source wants a number of rows, 1 or more")
+    if a.idle < 1 or a.active < 1:
+        ap.error("--idle and --active want seconds, 1 or more")
     renames = {}
     for r in a.rename_net:
         old, sep, new = r.partition("=")
@@ -222,7 +237,8 @@ def main():
     for kind, pc in sources:
         if kind == "pcap":
             from nfstream import NFStreamer   # only needed for PCAP input
-            df = NFStreamer(source=pc, statistical_analysis=True).to_pandas()
+            df = NFStreamer(source=pc, statistical_analysis=True,
+                            idle_timeout=a.idle, active_timeout=a.active).to_pandas()
         else:
             df = pd.read_csv(pc)
         if a.label is not None:
@@ -260,6 +276,8 @@ def main():
         if a.part:
             df = df[df["part"].isin(a.part)]
         kept = "" if len(df) == n0 else f" (kept {len(df)} of {n0} by network/direction/part)"
+        if kind == "pcap":
+            kept += f" (records cut as the live detector does: idle {a.idle} s, active {a.active} s)"
         if a.max_per_source is not None and len(df) > a.max_per_source:
             kept += f" (a random {a.max_per_source} of {len(df)} by --max-per-source)"
             df = df.sample(n=a.max_per_source, random_state=CAP_SEED).sort_index()

@@ -187,3 +187,38 @@ def test_max_per_source_keeps_at_most_that_many_rows_of_each_input(monkeypatch, 
 def test_without_max_per_source_every_row_is_kept(monkeypatch, tmp_path):
     many(tmp_path, "flows-20261212-000000.csv", 50, 1000)
     assert len(build(monkeypatch, tmp_path)) == 50
+
+
+class FakeStreamer:
+    """Stands in for nfstream.NFStreamer: remembers how it was called."""
+    calls = []
+
+    def __init__(self, **kw):
+        FakeStreamer.calls.append(kw)
+
+    def to_pandas(self):
+        import pandas as pd
+        return pd.DataFrame([row(0, GUEST, 40000, ME, 22, "", syn=1, packets=5)]).drop(columns=["net", "dir"])
+
+
+def from_pcap(monkeypatch, tmp_path, capsys, *more):
+    import types
+    FakeStreamer.calls = []
+    monkeypatch.setitem(sys.modules, "nfstream", types.SimpleNamespace(NFStreamer=FakeStreamer))
+    monkeypatch.setattr(sys, "argv", ["make_dataset", "--pcap", "lab.pcap", "--attacker-ip", GUEST,
+                                      "--this-host", ME, "--out", str(tmp_path / "out.csv")] + list(more))
+    make_dataset.main()
+    return FakeStreamer.calls[0], capsys.readouterr().out
+
+
+def test_a_pcap_is_cut_with_the_timeouts_of_the_live_detector(monkeypatch, tmp_path, capsys):
+    from hyeongi.config import DEFAULTS
+    call, out = from_pcap(monkeypatch, tmp_path, capsys)
+    assert (call["idle_timeout"], call["active_timeout"]) == (DEFAULTS["ml"]["idle"], DEFAULTS["ml"]["active"]) == (15, 120)
+    assert "idle 15 s, active 120 s" in out
+
+
+def test_idle_and_active_can_be_given(monkeypatch, tmp_path, capsys):
+    call, out = from_pcap(monkeypatch, tmp_path, capsys, "--idle", "30", "--active", "300")
+    assert (call["idle_timeout"], call["active_timeout"]) == (30, 300)
+    assert "idle 30 s, active 300 s" in out
