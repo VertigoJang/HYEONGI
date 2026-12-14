@@ -192,7 +192,7 @@ def stop(sleep=time.sleep, quiet=False):
     if note.get("attacker") and note.get("victims"):
         print("    as attack data:  python3 -m ml.make_dataset --pcap " + note["pcap"]
               + " --attacker-ip " + note["attacker"] + " --this-host " + " ".join(note["victims"])
-              + " --dir in --out attack-" + note["name"] + ".csv")
+              + " --dir in --part start --out attack-" + note["name"] + ".csv")
     return 0
 
 

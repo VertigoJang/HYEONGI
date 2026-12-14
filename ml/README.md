@@ -103,7 +103,11 @@ model and of each data file. Quote a false-positive or detection rate together
 with that file.
 
 `ml.eval` and `ml.fp_report` count on the rows a live detector acts on: a
-connection starts in the row and this host did not start it.
+connection starts in the row and this host did not start it. `ml.train` learns
+from every row it is given: it warns when the data holds rows started by this
+host, later pieces of a connection or rows without a known direction, and keeps
+the counts in the training record (rc64). Make the datasets with `--dir in
+--part start`.
 
 **Rows and different rows (rc51).** Many rows can be the same row many times:
 a scan is thousands of one-packet flows with identical features. `ml.train`

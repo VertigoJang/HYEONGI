@@ -87,7 +87,7 @@ def test_a_recording_leaves_a_capture_and_a_note(rec, capsys):
     assert os.path.exists(note["pcap"]) and not os.path.exists(practicerec.RUNNING)
     said = capsys.readouterr().out
     assert "recorded sqli-dvwa: 5 packets" in said
-    assert "--attacker-ip 192.168.56.1 --this-host 192.168.56.101 --dir in" in said
+    assert "--attacker-ip 192.168.56.1 --this-host 192.168.56.101 --dir in --part start --out" in said
     assert practicerec.running() is None and practicerec.stop(quiet=True) == 0      # nothing left to stop
 
 

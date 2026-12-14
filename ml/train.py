@@ -18,7 +18,63 @@ from sklearn.metrics import classification_report, confusion_matrix
 import sys
 from hyeongi.features import FEATURES
 from ml import record
-from ml.eval import acted_on
+from ml.eval import acted_on, starts
+
+
+def not_judged(df):
+    """Rows of a training set that a live detector never judges, and rows whose
+    direction nobody knows, each as {"benign": n, "attack": n}:
+
+      started_by_this_host  `dir` out: the source is this host, never acted on
+      later_pieces          `part` cont / mid: only the row in which a connection
+                            starts is judged
+      unknown_direction     a connection starts in the row, but neither end is
+                            this host (a neighbour's multicast), or nobody saw
+                            who started it. In a recording such a row is labelled
+                            attack only because the attacker's address is in it
+      no_columns            the columns among `dir` / `part` the data lacks; the
+                            counts above cannot be made for them
+
+    ml.train learns from every row it is given; ml.make_dataset --dir in --part
+    start is what leaves these out."""
+    y = df["label"].astype(int).to_numpy()
+    d = df["dir"].fillna("").astype(str).to_numpy() if "dir" in df.columns else None
+    first = starts(df)
+
+    def per_class(mask):
+        return {"benign": int((mask & (y == 0)).sum()), "attack": int((mask & (y == 1)).sum())}
+
+    out = d == "out" if d is not None else np.zeros(len(df), bool)
+    unknown = (d == "") & first if d is not None else np.zeros(len(df), bool)
+    return {"started_by_this_host": per_class(out), "later_pieces": per_class(~first & ~out),
+            "unknown_direction": per_class(unknown),
+            "no_columns": [c for c in ("dir", "part") if c not in df.columns]}
+
+
+def warn_not_judged(left, say=print):
+    """Say what not_judged found. Returns True when something was said."""
+    own, late, unknown = left["started_by_this_host"], left["later_pieces"], left["unknown_direction"]
+    said = False
+    if sum(own.values()) or sum(late.values()):
+        said = True
+        say(f"[!] WARNING: the training data holds rows a live detector never judges: started by this "
+            f"host (dir=out) benign={own['benign']} attack={own['attack']}; later pieces of a connection "
+            f"(part cont/mid) benign={late['benign']} attack={late['attack']}. The model learns from "
+            "them all the same.\n"
+            "    Make the datasets again with: python3 -m ml.make_dataset ... --dir in --part start")
+    if sum(unknown.values()):
+        said = True
+        say(f"[!] WARNING: rows without a known direction: benign={unknown['benign']} "
+            f"attack={unknown['attack']}. Neither end is this host (a neighbour's multicast), or nobody "
+            "saw who started the connection. In a recording they are labelled attack only because the "
+            "attacker's address is in them.\n"
+            "    --dir in leaves them out; name this host for PCAPs with --this-host")
+    if left["no_columns"]:
+        said = True
+        say(f"[!] WARNING: the data has no `{'`, `'.join(left['no_columns'])}` column: it cannot be told "
+            "which rows a live detector would judge (a dataset made before rc46, or not by ml.make_dataset)")
+    return said
+
 
 def main():
     ap = argparse.ArgumentParser()
@@ -49,6 +105,8 @@ def main():
     if not act.all():
         print(f"[i] of these, rows a live detector acts on (a connection starts in the row, and "
               f"this host did not start it): benign={j0} attack={j1}")
+    rec["not_judged"] = not_judged(df)
+    warn_not_judged(rec["not_judged"])
     if n0 == 0 or n1 == 0:
         sys.exit("[!] need both benign (0) and attack (1) flows to train")
     minor = min(n0, n1) / (n0 + n1)

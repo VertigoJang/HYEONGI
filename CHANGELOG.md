@@ -2,6 +2,31 @@
 
 ## 3.0.0 (in testing)
 
+**Training says when its data holds rows the detector never judges**
+- rc64: `ml.train` learns from every row it is given. Leaving out the flows this host
+  started and the later pieces of a connection is done by `ml.make_dataset --dir in
+  --part start`; without the two options nothing warned. Seen on the two recordings made
+  on the home network on 2026-12-13 (laptop to the mini PC): of 2044 rows, 18 had no
+  known direction, and 3 of those were labelled attack only because the laptop's address
+  was in them (pieces of its SSH session from before the recording, and one multicast
+  packet). With `--dir in` all 18 are gone.
+  - `ml.train` counts, per class, the rows started by this host, the later pieces of a
+    connection and the rows without a known direction, prints a warning with the command
+    that leaves them out, and keeps the counts in the training record (`not_judged`).
+    Data without a `dir` or `part` column is named as such. It is a warning: the model is
+    still trained.
+  - `practice record stop` printed the command for making the dataset with `--dir in`
+    only; it now has `--part start` too, like the example in ml.make_dataset.
+  - Still open: the live detector judges a neighbour's multicast flow (a connection
+    starts in it and the source is not this host), while data made with `--dir in` has
+    no such row.
+- rc64: `hyeongi practice status --exit-code` for a script that must not run during a
+  practice: 0 = not in practice mode, 3 = practice mode, 2 = it cannot be told (the state
+  file is there but cannot be read as a practice state). Anything but 0 means "do not
+  run". Without the option the exit code is 0 as before, so nothing that calls
+  `practice status` today changes.
+  - Tests: 15 more (141).
+
 **Attack data cut the way the detector cuts it**
 - rc63: nfstream ends a flow record after `idle` seconds without a packet and cuts one
   every `active` seconds. The live detector runs with ml.idle 15 and ml.active 120, and

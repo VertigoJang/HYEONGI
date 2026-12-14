@@ -3,7 +3,7 @@ bring it back and check that nothing from the practice reached the training data
 
   hyeongi practice start [--target IP ...] [memo...]
   hyeongi practice end
-  hyeongi practice status
+  hyeongi practice status [--exit-code]
   hyeongi practice scrub IP         remove flow rows with that address (during the
                                     practice, or after end found some)
   hyeongi practice record NAME -i IFACE [--attacker IP] [--victim IP ...]
@@ -36,6 +36,12 @@ end
      scrub` rewrote during the practice counts as unchanged as long as it is
      exactly what scrub left (same time and size); written after that, it is not
   4. writes the result to practice.log; the exit code is 1 if a check failed
+
+status --exit-code (for a script that must not run during a practice)
+  exit code 0: not in practice mode; 3: practice mode is on; 2: it cannot be
+  told (the state file is there but cannot be read, or is not what `start`
+  writes). Without the option the exit code is 0 either way, as before rc64.
+  A caller should treat anything but 0 as "do not run".
 
 Pausing alone (hyeongi pause) keeps detection running; practice mode is for
 when nothing at all should run (an attack from this host, a lab exercise).
@@ -334,14 +340,36 @@ def end():
     return 0 if ok else 1
 
 
-def status():
-    s = state()
-    if not s:
+IN_PRACTICE, CANNOT_TELL = 3, 2      # `status --exit-code`; 0 = not in practice mode
+
+
+def mode():
+    """"off", "on" or "unknown". state() answers None both when there is no state
+    file and when the file cannot be read; for a caller that must stay away
+    during a practice the second is not "off"."""
+    try:
+        with open(STATE, encoding="utf-8") as f:
+            s = json.load(f)
+    except FileNotFoundError:
+        return "off"
+    except (OSError, ValueError):
+        return "unknown"
+    return "on" if isinstance(s, dict) and s else "unknown"
+
+
+def status(exit_code=False):
+    m = mode()
+    s = state() if m == "on" else None
+    if m == "unknown":
+        print(f"cannot tell: {STATE} is there but cannot be read as a practice state")
+    elif not s:
         print("not in practice mode")
     else:
-        print(f"practice mode since {s['start']} ({s.get('memo') or '-'})"
+        print(f"practice mode since {s.get('start', '?')} ({s.get('memo') or '-'})"
               + (f", targets {', '.join(s['targets'])}" if s.get("targets") else ""))
-    return 0
+    if not exit_code:
+        return 0
+    return {"off": 0, "on": IN_PRACTICE}.get(m, CANNOT_TELL)
 
 
 def main(argv=None):
@@ -364,7 +392,10 @@ def main(argv=None):
     if cmd == "end":
         return end()
     if cmd == "status":
-        return status()
+        if [a for a in rest if a != "--exit-code"]:
+            print(f"[x] not understood: {' '.join(rest)}", file=sys.stderr)
+            return 2
+        return status(exit_code="--exit-code" in rest)
     if cmd in ("record", "records"):
         from hyeongi import practicerec
         if not config.WINDOWS and os.geteuid() != 0 and not (cmd == "records"):
