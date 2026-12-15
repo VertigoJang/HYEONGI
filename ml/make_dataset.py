@@ -60,8 +60,23 @@ It applies to every input of the call: make the benign dataset in another call.
 
   python3 -m ml.make_dataset --pcap nmap-syn.pcap --attacker-ip 172.28.128.45 \
       --this-host 172.28.128.39 --dir in --part start --max-per-source 500 --out attack-nmap-syn.csv
+
+Time: some stretches of time are not what the data is meant to show: the host's
+network was faulty, somebody probed it by hand, another job filled the link.
+--exclude-windows FILE leaves out every row whose packets fall in one of the
+windows listed in FILE. One window per line: the first two times on the line are
+its start and its end, the rest of the line says why. A time is YYYY-MM-DD HH:MM
+with optional seconds, a T in place of the space, and an optional UTC offset
+(+09:00, +0900, Z); without an offset it is this computer's local time. Empty
+lines and what follows a # are skipped. A row is left out when it overlaps a
+window at all (first packet to last packet). The count per window is printed, so
+a window that matches nothing is seen.
+
+  2026-12-13 20:30  2026-12-13 21:24  mini PC: packets marked EF were not delivered
+  2026-12-16T00:30:00+09:00 2026-12-16T01:06:00+09:00 the same again
 """
-import argparse, ipaddress, os
+import argparse, ipaddress, os, re
+from datetime import datetime
 import numpy as np
 import pandas as pd
 from hyeongi.config import DEFAULTS
@@ -73,6 +88,56 @@ REPLAY_NEEDS = ("protocol", "src_port", "dst_port", "src2dst_syn_packets", "src2
                 "src2dst_rst_packets", "bidirectional_duration_ms")
 
 CAP_SEED = 42     # --max-per-source: the same rows every time, so a dataset can be made again
+
+
+WHEN = re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?")
+
+
+def when_ms(text):
+    """A time as ms since the epoch. Without a UTC offset it is local time."""
+    s = text.strip().replace(" ", "T", 1)
+    if s.endswith("Z"):
+        s = s[:-1] + "+00:00"
+    s = re.sub(r"([+-]\d{2})(\d{2})$", r"\1:\2", s)       # +0900 -> +09:00, for Python before 3.11
+    return datetime.fromisoformat(s).timestamp() * 1000
+
+
+def read_windows(path):
+    """[(start ms, end ms, the line)] from a file of time windows (see Time above).
+    ValueError names the file and the line that cannot be read."""
+    out = []
+    with open(path, encoding="utf-8") as f:
+        for n, line in enumerate(f, 1):
+            text = line.split("#", 1)[0].strip()
+            if not text:
+                continue
+            times = WHEN.findall(text)
+            if len(times) < 2:
+                raise ValueError(f"{path}:{n}: a window needs a start and an end time, e.g. "
+                                 "2026-12-13 20:30  2026-12-13 21:24  why")
+            try:
+                start, end = when_ms(times[0]), when_ms(times[1])
+            except ValueError as e:
+                raise ValueError(f"{path}:{n}: {e}") from None
+            if end < start:
+                raise ValueError(f"{path}:{n}: the window ends before it starts")
+            out.append((start, end, " ".join(text.split())))
+    return out
+
+
+def in_windows(first_ms, duration_ms, windows, counts=None):
+    """True for the rows that overlap one of the windows: first_ms / duration_ms
+    are the time of the first packet and the length of each row. A row without a
+    time overlaps none. counts[i] grows by the rows of window i."""
+    first = pd.to_numeric(first_ms, errors="coerce").to_numpy(dtype=float)
+    last = first + pd.to_numeric(duration_ms, errors="coerce").fillna(0).to_numpy(dtype=float)
+    hit = np.zeros(len(first), bool)
+    for i, (start, end, _) in enumerate(windows):
+        m = (first <= end) & (last >= start)
+        if counts is not None:
+            counts[i] += int(m.sum())
+        hit |= m
+    return hit
 
 
 def matcher(ips, nets):
@@ -214,8 +279,20 @@ def main():
                          "with a fixed seed after the other filters. One recording of a port scan is "
                          "over a hundred thousand one-packet flows; without a limit it outweighs "
                          "everything else in the training data")
+    ap.add_argument("--exclude-windows", action="append", default=[], metavar="FILE",
+                    help="leave out the rows that overlap a time window listed in FILE (repeatable). One "
+                         "window per line: start, end, then why; a time is YYYY-MM-DD HH:MM[:SS], local "
+                         "time unless it has a UTC offset. For stretches in which the network was faulty "
+                         "or the traffic was not the ordinary kind")
     ap.add_argument("--out", default="flows.csv")
     a = ap.parse_args()
+    windows = []
+    for path in a.exclude_windows:
+        try:
+            windows += read_windows(path)
+        except (OSError, ValueError) as e:
+            ap.error(f"--exclude-windows: {e}")
+    in_window = [0] * len(windows)
     if a.max_per_source is not None and a.max_per_source < 1:
         ap.error("--max-per-source wants a number of rows, 1 or more")
     if a.idle < 1 or a.active < 1:
@@ -276,6 +353,14 @@ def main():
         if a.part:
             df = df[df["part"].isin(a.part)]
         kept = "" if len(df) == n0 else f" (kept {len(df)} of {n0} by network/direction/part)"
+        if windows:
+            if when is None:
+                kept += " (no time column: --exclude-windows cannot be applied to this input)"
+            else:
+                hit = in_windows(df["first_ms"], df["bidirectional_duration_ms"], windows, in_window)
+                if hit.any():
+                    kept += f" ({int(hit.sum())} rows in excluded time windows left out)"
+                    df = df[~hit]
         if kind == "pcap":
             kept += f" (records cut as the live detector does: idle {a.idle} s, active {a.active} s)"
         if a.max_per_source is not None and len(df) > a.max_per_source:
@@ -293,6 +378,10 @@ def main():
             f"{k or 'unknown'}={v}" for k, v in out["dir"].value_counts().items()))
         print("    by part: " + ", ".join(
             f"{k or 'not recorded'}={v}" for k, v in out["part"].value_counts().items()))
+    if windows:
+        print("    excluded time windows (rows left out, after the other filters):")
+        for (_, _, text), n in zip(windows, in_window):
+            print(f"      {n:>6}  {text}" + ("" if n else "   <- no row in this window"))
 
 if __name__ == "__main__":
     main()

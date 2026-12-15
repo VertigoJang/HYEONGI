@@ -2,6 +2,28 @@
 
 ## 3.0.0 (in testing)
 
+**Stretches of time can be left out of a dataset**
+- rc66: twice (2026-12-13 20:43 and 2026-12-16 00:31) the mini PC stopped delivering the
+  packets it sent with the EF mark (TOS 0xb8), until it was rebooted half an hour later.
+  Its SSH server marked its packets that way, so every SSH connection to it hung after
+  the greeting; unmarked traffic went through. Counted in the header captures of both
+  ends for 2026-12-16: 193 marked packets sent, 0 arrived; all 597 unmarked ones arrived;
+  nothing was lost in the other direction. HYEONGI dropped nothing (the XDP counters
+  were 0), and no packet it received is missing from the flow logs. But the SSH rows of
+  those stretches are connections that hang and retransmit: no attack, and not what
+  ordinary traffic looks like either. The cause is not known.
+  - `ml.make_dataset --exclude-windows FILE` leaves out the rows that overlap a time
+    window listed in FILE (first packet to last packet of the row). One window per line:
+    start, end, then why. A time without a UTC offset is local time. Applied after the
+    network, direction and part filters and before `--max-per-source`.
+  - The rows left out are printed per input and per window, and a window that matched no
+    row is marked, so a mistyped date is seen.
+  - A file that cannot be read stops the run before anything is written, naming the line.
+  - Nothing changes without the option. Which stretches to leave out is the user's list,
+    kept outside the repository.
+  - Not done: a window applies to every input of the call, not to one host.
+  - Tests: 10 more (170).
+
 **The detector no longer judges what a neighbour says to everyone**
 - rc65: the ML detector judged every record in which a connection starts and whose
   source is not this host. That includes a neighbour's multicast and broadcast (mDNS,

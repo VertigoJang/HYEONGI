@@ -44,6 +44,25 @@ are 62 % of the rows instead of 45 %. The benign rows of the same kind were 3330
 This is a count of rows, not a result of a model: what the limit does to
 detection and to false positives is still to be measured.
 
+**Leave out stretches of time.** When the host's network was faulty, somebody
+probed it by hand or another job filled the link, the rows of that time are not
+what the data is meant to show. List the stretches in a file, one per line
+(start, end, why; local time unless the time has a UTC offset) and pass it with
+`--exclude-windows` to every call that makes a dataset (rc66):
+
+```
+2026-12-13 20:30  2026-12-13 21:24  mini PC: packets marked EF were not delivered
+2026-12-16 00:30  2026-12-16 01:06  the same again
+```
+
+```bash
+python3 -m ml.make_dataset --flows "/var/lib/hyeongi/flows/*.csv" --label 0 --dir in --part start \
+    --exclude-windows ~/hyeongi-data/exclude-windows.txt --out benign-in.csv
+```
+
+A row is left out when it overlaps a window at all. The rows left out are
+printed per window; a window with 0 rows is marked, so a mistyped date shows.
+
 **CIC-IDS2017 (optional, broader coverage):** download the PCAPs and label by
 the documented attacker IPs. Note: external attacks are NAT'd through the
 firewall and appear in victim-side captures as `172.16.0.1`.
