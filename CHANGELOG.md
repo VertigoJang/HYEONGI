@@ -2,6 +2,32 @@
 
 ## 3.0.0 (in testing)
 
+**The detector no longer judges what a neighbour says to everyone**
+- rc65: the ML detector judged every record in which a connection starts and whose
+  source is not this host. That includes a neighbour's multicast and broadcast (mDNS,
+  SSDP, DHCP): the destination is not this host either, the flow logs give such a row no
+  direction, and data made with `--dir in` has none of them. So the model was asked about
+  a kind of row it was never shown (left open in rc64).
+  - A flow to a multicast address, to the unspecified address or to 255.255.255.255 is
+    not judged, nor one to an IPv4 address that ends in .255 and is not this host's own
+    (a directed broadcast; the netmask is not in a flow, so this is the form only).
+    Told from the destination address itself, not from the list of this host's
+    addresses: a connection to this host is judged as before, also in the minute after
+    the laptop changed networks.
+  - Such flows are still written to the flow logs, and Suricata still sees them.
+  - A host that collects without a model (the mini PC) does nothing different.
+  - Still judged though no training row is like them: a flow between two other hosts
+    that this host happens to see.
+  - Tests: 19 more (160).
+- rc65: `--max-per-source`: the examples say 500 instead of 2000. Counted on the 18
+  recordings so far (2026-12-12 to 12-15), rows another host started: 137290 rows, 1591
+  different ones; one scan of all ports is 133396 rows and 5 different ones. With 500:
+  3326 rows, 1571 of the 1591 different ones; with 200: 1236; with 1000: 1590, and the
+  three scan recordings are 62 % of the rows instead of 45 %. The benign rows of the
+  same kind were 3330. A count of rows only: what the limit does to a model is not
+  measured yet, and a scan recording stays a few different rows many times over.
+- rc65: docs/testing.md lists the test files added since rc57 that were missing there.
+
 **Training says when its data holds rows the detector never judges**
 - rc64: `ml.train` learns from every row it is given. Leaving out the flows this host
   started and the later pieces of a connection is done by `ml.make_dataset --dir in

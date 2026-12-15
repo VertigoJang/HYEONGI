@@ -19,6 +19,25 @@ def norm_ip(s):
         return s
 
 
+def to_everyone(s, own=None):
+    """True for a destination that is no single host's own address: multicast
+    (224.0.0.0/4, ff00::/8), the unspecified address and the IPv4 limited
+    broadcast 255.255.255.255. A flow to one of these is a neighbour announcing
+    itself (mDNS, SSDP, DHCP), not a connection to this host.
+
+    A directed broadcast (192.168.35.255) cannot be told from its form: the
+    netmask is not in a flow. With `own` (this host's addresses, anything `in`
+    works on), an IPv4 address that ends in .255 and is not one of them counts
+    too; without `own` it does not. Anything that is not an address is False."""
+    try:
+        ip = ipaddress.ip_address(norm_ip(s))
+    except ValueError:
+        return False
+    if ip.is_multicast or ip.is_unspecified or str(ip) == "255.255.255.255":
+        return True
+    return ip.version == 4 and own is not None and str(ip).endswith(".255") and str(ip) not in own
+
+
 def should_skip(s, block_private=False):
     """True for anything that must not be blocked: non-addresses, loopback,
     link-local, multicast, unspecified, IPv4-mapped IPv6, and (unless

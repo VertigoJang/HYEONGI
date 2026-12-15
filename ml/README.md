@@ -31,9 +31,18 @@ of record. If the host's `hyeongi.yaml` changes the two, pass `--idle` and
 `--active`.
 
 A recording of a port scan is one flow per probe: a single SYN scan of all ports
-is over a hundred thousand one-packet flows. `--max-per-source 2000` keeps at
+is over a hundred thousand one-packet flows. `--max-per-source 500` keeps at
 most that many rows of each input, picked at random with a fixed seed, so one
 recording does not outweigh the rest of the training data (rc62).
+
+Why 500: counted on the 18 recordings of 2026-12-12 to 12-15 (rows another host
+started, `--dir in --part start`). They are 137290 rows, 1591 of them different
+from one another, and one scan of all ports is 133396 of the rows and 5 of the
+different ones. With 500 the recordings are 3326 rows and keep 1571 of the 1591;
+with 200 they keep 1236, with 1000 they keep 1590 and the three scan recordings
+are 62 % of the rows instead of 45 %. The benign rows of the same kind were 3330.
+This is a count of rows, not a result of a model: what the limit does to
+detection and to false positives is still to be measured.
 
 **CIC-IDS2017 (optional, broader coverage):** download the PCAPs and label by
 the documented attacker IPs. Note: external attacks are NAT'd through the

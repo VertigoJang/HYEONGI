@@ -59,7 +59,7 @@ filters, so that one recording does not outweigh the rest of the training data.
 It applies to every input of the call: make the benign dataset in another call.
 
   python3 -m ml.make_dataset --pcap nmap-syn.pcap --attacker-ip 172.28.128.45 \
-      --this-host 172.28.128.39 --dir in --part start --max-per-source 2000 --out attack-nmap-syn.csv
+      --this-host 172.28.128.39 --dir in --part start --max-per-source 500 --out attack-nmap-syn.csv
 """
 import argparse, ipaddress, os
 import numpy as np

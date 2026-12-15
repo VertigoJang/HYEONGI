@@ -121,6 +121,12 @@ python3 -m pytest -q tests
 | `test_flowlog.py` | 흐름 기록에 `part` 열이 들어가는지, 작은 파일이 많다는 이유로 지워지지 않는지 |
 | `test_make_dataset.py` | 예전 기록의 `part`와 `dir`을 접속을 건 쪽 기준으로 다시 계산하는지, 방향이 적히지 않은 입력에서 이 컴퓨터의 주소를 바르게 찾는지, `--max-per-source`가 입력마다 정한 수까지만 남기고 같은 명령에서 같은 행을 고르는지, 녹화(PCAP)를 실시간 탐지기와 같은 시간 기준으로 자르는지 (pandas가 없으면 건너뜀) |
 | `test_ml_records.py` | 학습과 평가가 기록을 남기는지, 학습에 쓴 파일로 평가하면 알리는지, 탐지기가 조치하는 행만 세는지, 같은 행이 반복된 데이터에서 서로 다른 행 수를 알리는지 (pandas, scikit-learn, joblib이 없으면 건너뜀) |
+| `test_ids_defaults.py` | 이 컴퓨터가 물어본 STUN 서버의 응답 경보(Suricata 1:2016150)로 차단하지 않는지 |
+| `test_practice_scrub.py` | 실습 중에 `practice scrub`이 고쳐 쓴 흐름 기록을 실습 중에 쓰인 기록으로 잘못 보지 않는지, 그 뒤에 쓰인 것은 잡아내는지 |
+| `test_practice_units.py` | 실습 모드와 `hyeongi start`·`stop`이 이 컴퓨터에 설치된 서비스만 다루고, 없는 서비스는 "설치되지 않음"으로 알리는지 |
+| `test_practice_status.py` | `practice status --exit-code`가 실습 모드가 아니면 0, 실습 모드면 3, 상태 파일을 읽지 못하면 2를 돌려주는지, 옵션이 없으면 예전처럼 0인지 |
+| `test_not_judged.py` | 학습 데이터에 탐지기가 판정하지 않는 행(이 컴퓨터가 건 접속, 연결의 뒤쪽 조각)이나 방향을 모르는 행이 섞여 있으면 학습이 경고하고 그 수를 기록에 남기는지 (pandas, scikit-learn, joblib이 없으면 건너뜀) |
+| `test_detector_destinations.py` | 탐지기가 멀티캐스트·브로드캐스트로 가는 흐름은 판정하지 않고 기록에는 남기는지, 이 컴퓨터로 온 접속은 그대로 판정하는지 |
 | `conftest.py` | 가짜 bpftool과 그 응답 예시 |
 
 패킷이 실제로 버려지는지는 이 테스트로 알 수 없습니다. 그 확인은 아래 자체 시험과 실습망에서

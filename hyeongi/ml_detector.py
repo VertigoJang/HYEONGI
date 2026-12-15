@@ -12,7 +12,7 @@ import argparse
 
 from hyeongi.blocklist import Blocklist
 from hyeongi.features import FEATURES
-from hyeongi.policy import norm_ip, should_skip  # noqa: F401  (kept importable from here)
+from hyeongi.policy import norm_ip, should_skip, to_everyone  # noqa: F401  (kept importable from here)
 
 
 def attack_proba(clf, flow):
@@ -61,7 +61,11 @@ def run(iface, clf=None, bl=None, threshold=0.9, block_private=False,
     hyeongi.flowpart): a later piece of a connection names as its source
     whoever spoke first after the cut, which need not be the one who started it.
     A connection this host started is not classified either (`own`): its source
-    is this host, which is never acted on.
+    is this host, which is never acted on. Nor is a flow to a multicast or
+    broadcast address (policy.to_everyone): a neighbour announcing itself to
+    everyone is not a connection to this host, and the training data (flows
+    another host started to this one, `dir` in) has no such row. All of them are
+    still handed to on_flow, so the flow logs do not change.
 
     clf: trained classifier, or None to only observe flows (e.g. for logging).
     bl:  Blocklist to enforce with, or None for dry-run.
@@ -101,6 +105,8 @@ def run(iface, clf=None, bl=None, threshold=0.9, block_private=False,
             continue
         src = norm_ip(flow.src_ip)
         if own is not None and src in own:
+            continue
+        if to_everyone(flow.dst_ip, own):
             continue
         p = attack_proba(clf, flow)
         if p < threshold:
