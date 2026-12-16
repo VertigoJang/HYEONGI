@@ -69,21 +69,50 @@ PAYLOAD_PREFIXES = ("INDICATOR-SHELLCODE", "SHELLCODE")
 REVIEW_RULES = ("122:17", "122:18", "122:20", "122:21", "122:22", "122:24",
                 "1:1201")   # HTTP 403 Forbidden sent back by a server this host asked
 
+# Suricata's own events, "gid:first-last": what its decoder, stream engine and
+# protocol parsers find odd in a packet or a session (sids 2200000-2299999, the
+# rules Suricata ships as *-events.rules; messages start with "SURICATA").
+# They are Snort's gids 116/119/129/137 under another numbering: a late or
+# repeated packet, a server's odd headers, a QUIC packet that cannot be read.
+# In one week on the test laptop six of them were six of the eight rules that
+# could block, for 30 of 32 sources (STREAM invalid timestamp 16, excessive
+# retransmissions 9, HTTP header repetition 6, QUIC failed decrypt 5).
+IGNORE_RANGES = ("1:2200000-2299999",)
+# Rule sets that say of themselves that they are not attack signatures: ET Open's
+# INFO (worth noting) and HUNTING (worth a look together with other signs).
+# Shown and reviewed, never a block on their own. 1:2016150 (rc60) was one.
+REVIEW_PREFIXES = ("ET INFO", "ET HUNTING")
+
+
+def _range(text):
+    """"1:2200000-2299999" -> (1, 2200000, 2299999); "2200000-2299999" is gid 1."""
+    g, _, span = str(text).rpartition(":")
+    lo, _, hi = span.partition("-")
+    lo, hi = int(lo), int(hi or lo)
+    if lo > hi:
+        raise ValueError(f"bad rule range {text!r}: first is above last")
+    return (int(g) if g else 1, lo, hi)
+
 
 class Ignore:
     """Which alerts never lead to a block: whole generators (Snort gid, e.g. the
     packet decoder), single rules written "gid:sid" (Suricata rules are gid 1),
+    rule ranges written "gid:first-last" (Suricata's own events),
     and payload signatures (msg starting with one of `payload_prefixes`) when
     either port is an encrypted-traffic port.
 
     On other ports a payload signature is real evidence but weak: plain-HTTP
     downloads (apt, container images) match "setuid 0" or "inc ebx NOOP" by
     chance. Unless `payload_block` is set, such an alert is review-only
-    (`review_only()`): it never blocks by itself, the triage still sees it."""
+    (`review_only()`): it never blocks by itself, the triage still sees it.
+    So is an alert whose msg starts with one of `review_prefixes`."""
 
     def __init__(self, gids=(), rules=(), encrypted_ports=ENCRYPTED_PORTS,
                  payload_prefixes=PAYLOAD_PREFIXES, payload_block=False,
-                 review_rules=REVIEW_RULES):
+                 review_rules=REVIEW_RULES, ranges=IGNORE_RANGES,
+                 review_prefixes=REVIEW_PREFIXES):
+        self.ranges = [_range(r) for r in ranges or ()]
+        self.review_prefixes = tuple(str(x) for x in (review_prefixes or ()) if str(x))
         self.payload_block = bool(payload_block)
         self.review = set()
         for r in review_rules or ():
@@ -114,25 +143,32 @@ class Ignore:
             return False
         if (al.get("gid", 1), _int(al.get("sid"), -1)) in self.review:
             return True
+        if self.review_prefixes and str(al.get("msg", "")).startswith(self.review_prefixes):
+            return True
         return not self.payload_block and self.is_payload(al)
 
     def __call__(self, al):
-        gid = al.get("gid", 1)
-        return (gid in self.gids or (gid, _int(al.get("sid"), -1)) in self.rules
+        gid, sid = al.get("gid", 1), _int(al.get("sid"), -1)
+        return (gid in self.gids or (gid, sid) in self.rules
+                or any(g == gid and lo <= sid <= hi for g, lo, hi in self.ranges)
                 or self.payload_on_encrypted(al))
 
     def __bool__(self):
-        return bool(self.gids or self.rules or self.prefixes or self.review)
+        return bool(self.gids or self.rules or self.prefixes or self.review or self.ranges
+                    or self.review_prefixes)
 
     def __str__(self):
         parts = [f"gid {g}" for g in sorted(self.gids)]
         parts += [f"{g}:{s}" for g, s in sorted(self.rules)]
+        parts += [f"{g}:{lo}-{hi}" for g, lo, hi in self.ranges]
         if self.enc and self.prefixes:
             parts.append(f"{'/'.join(self.prefixes)} on ports {','.join(map(str, sorted(self.enc)))}")
         if self.prefixes and not self.payload_block:
             parts.append(f"{'/'.join(self.prefixes)} elsewhere: review only")
         if self.review:
             parts.append("review only: " + ", ".join(f"{g}:{x}" for g, x in sorted(self.review)))
+        if self.review_prefixes:
+            parts.append("review only: " + "/".join(self.review_prefixes) + " rules")
         return ", ".join(parts)
 
 

@@ -117,6 +117,10 @@ def main():
             argv += ["--payload-prefixes", ",".join(c["ids"]["payload_rule_prefixes"] or [])]
         if "review_rules" in c["ids"]:
             argv += ["--review-rules", ",".join(str(r) for r in c["ids"]["review_rules"] or [])]
+        if "ignore_ranges" in c["ids"]:
+            argv += ["--ignore-ranges", ",".join(str(r) for r in c["ids"]["ignore_ranges"] or [])]
+        if "review_prefixes" in c["ids"]:
+            argv += ["--review-prefixes", ",".join(c["ids"]["review_prefixes"] or [])]
         if c["ids"].get("payload_block"):
             argv += ["--payload-block"]
         if out:

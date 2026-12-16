@@ -2,6 +2,31 @@
 
 ## 3.0.0 (in testing)
 
+**Suricata's own events and informational rules do not block**
+- rc69: an alert that is on no list leads to a block. The lists were filled for Snort
+  (its decoder, stream and protocol inspectors, pings, sweeps); for Suricata they held
+  one rule (rc60). Counted over one week of both test machines (laptop 12,316 alerts,
+  mini PC 2,002): on the laptop eight rules could block, 32 sources; none on the mini PC.
+  Six of the eight were Suricata's own events, 30 of the sources: STREAM Packet with
+  invalid timestamp (16 sources), STREAM excessive retransmissions (9), HTTP Response
+  excessive header repetition (6), QUIC failed decrypt (5), two more STREAM rules (1
+  each). The other two were ET INFO Packed Executable Download and ET HUNTING SUSPICIOUS
+  Dotted Quad Host MZ Response (1 each). None was an attack on the host.
+  - `ids.ignore_ranges` (new, default `["1:2200000-2299999"]`): rule ranges written
+    "gid:first-last" that never lead to a block. The default is the range of the rules
+    Suricata ships for its own events. Treated like `ignore_gids`: not blocked on, not
+    put before the LLM review, counted there as skipped, kept in the alert file.
+  - `ids.review_prefixes` (new, default `["ET INFO", "ET HUNTING"]`): rules whose message
+    starts with one of these never block on their own; they are shown and reviewed.
+  - Both apply on hosts already installed: their config files do not name the two keys,
+    so the defaults are used. Set either to `[]` for the behaviour before.
+  - Attack signatures block as before (ET SCAN, ET DOS, ET P2P, HYEONGI's own rules, ...).
+  - Not done: other ET Open sets were not judged (ET POLICY, ET USER_AGENTS,
+    ET FILE_SHARING, ...). On the test machines their sources were this host or the
+    home network, which is never blocked, so nothing is known yet of what they do with
+    sources outside.
+  - Tests: 26 more (223).
+
 **The app and the terminal name the IDS that is really there**
 - rc68: `hyeongi-ids` is the unit of the Snort 3 that HYEONGI runs itself. On a host
   whose alerts come from Suricata there is no such unit, and the service list of the

@@ -659,6 +659,12 @@ def main(argv=None):
                     help="comma-separated ports where payload signatures are ignored (config ids.encrypted_ports)")
     ap.add_argument("--review-rules", default=",".join(REVIEW_RULES),
                     help="gid:sid list that never blocks alone (config ids.review_rules)")
+    ap.add_argument("--ignore-ranges", default=None,
+                    help='comma-separated "gid:first-last" rule ranges that never lead to a block '
+                         "(config ids.ignore_ranges)")
+    ap.add_argument("--review-prefixes", default=None,
+                    help="comma-separated rule-message prefixes that never block alone "
+                         "(config ids.review_prefixes)")
     ap.add_argument("--payload-block", action="store_true",
                     help="payload signatures may block on their own (config ids.payload_block)")
     ap.add_argument("--payload-prefixes", default=None,
@@ -673,8 +679,13 @@ def main(argv=None):
         [p for p in a.encrypted_ports.split(",") if p.strip()]
     pfx = PAYLOAD_PREFIXES if a.payload_prefixes is None else \
         [p.strip() for p in a.payload_prefixes.split(",") if p.strip()]
+    from hyeongi.alerts import IGNORE_RANGES, REVIEW_PREFIXES
+    ranges = IGNORE_RANGES if a.ignore_ranges is None else \
+        [r.strip() for r in a.ignore_ranges.split(",") if r.strip()]
+    rpfx = REVIEW_PREFIXES if a.review_prefixes is None else \
+        [p.strip() for p in a.review_prefixes.split(",") if p.strip()]
     ignore = Ignore([g for g in a.ignore_gids.split(",") if g.strip()],
-                    [r for r in a.ignore_rules.split(",") if r.strip()], enc, pfx)
+                    [r for r in a.ignore_rules.split(",") if r.strip()], enc, pfx, ranges=ranges)
     files = a.alert_file or ["/var/log/hyeongi/snort/alert_json.txt"]
     if a.settle > 0 and not a.print_prompt:
         settle(files, ignore, a.settle, a.max_wait)
@@ -694,7 +705,8 @@ def main(argv=None):
     infra = {ip for ip, _ in hits}
     review_ips = [ip for ip in flagged if ip not in infra]   # infra is decided without the LLM
     summary = ip_summary(files, review_ips[:LLM_LIMIT], a.summary_minutes, ignore, during=during)
-    review_only = review_only_ips(per_src, set(blocked), () if a.payload_block else pfx,
+    review_only = review_only_ips(per_src, set(blocked),
+                                  tuple(() if a.payload_block else pfx) + tuple(rpfx),
                                   [r for r in a.review_rules.split(",") if r.strip()])
     prompt = build_prompt(n, sig, src, per_src, review_ips, blocked, a.enforce, ctx, a.lang,
                           summary, a.summary_minutes, skipped.get("n", 0), review_only)

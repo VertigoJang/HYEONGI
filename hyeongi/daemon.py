@@ -18,7 +18,8 @@ Workers (each restarts itself with back-off if it fails):
 Safety is the same as everywhere else: with `enforce: false` nothing is
 blocked; detectors only log what they would block.
 """
-from hyeongi.alerts import Ignore, ENCRYPTED_PORTS, PAYLOAD_PREFIXES, REVIEW_RULES
+from hyeongi.alerts import (Ignore, ENCRYPTED_PORTS, PAYLOAD_PREFIXES, REVIEW_RULES,
+                            IGNORE_RANGES, REVIEW_PREFIXES)
 import argparse
 import logging
 import logging.handlers
@@ -140,7 +141,9 @@ def main():
                           c["ids"].get("encrypted_ports", ENCRYPTED_PORTS),
                           c["ids"].get("payload_rule_prefixes", PAYLOAD_PREFIXES),
                           c["ids"].get("payload_block", False),
-                          c["ids"].get("review_rules", REVIEW_RULES)),
+                          c["ids"].get("review_rules", REVIEW_RULES),
+                          c["ids"].get("ignore_ranges", IGNORE_RANGES),
+                          c["ids"].get("review_prefixes", REVIEW_PREFIXES)),
             local=LocalInfra(onlink_local=not c["block_private"]) if c.get("protect_local", True) else None,
             on_event=board.alert, policy=policy), stop, log))
 

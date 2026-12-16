@@ -29,6 +29,12 @@ ids:                      # signature detector: Snort 3 alert_json or Suricata e
   # single rules "gid:sid": ICMP replies and pings, port_scan sweeps, and for Suricata
   # the STUN answer rule 1:2016150 (see config.py)
   ignore_rules: ["1:396", "1:399", "1:402", "1:408", "1:449", "1:451", "1:366", "1:384", "1:480", "1:29456", "122:3", "122:7", "122:19", "122:23", "1:2016150"]
+  # rule ranges "gid:first-last": Suricata's own events (decoder, stream, protocol parsers;
+  # messages start with SURICATA). A late packet or a server's odd headers, not an attack
+  ignore_ranges: ["1:2200000-2299999"]
+  # rules whose message starts with one of these never block on their own (shown and
+  # reviewed): ET Open's informational rule sets
+  review_prefixes: ["ET INFO", "ET HUNTING"]
   # shellcode rules match bytes; on TLS ports those bytes are ciphertext, so they are ignored there only
   encrypted_ports: [443, 465, 563, 636, 853, 989, 990, 992, 993, 994, 995, 5061, 8443]
   payload_rule_prefixes: ["INDICATOR-SHELLCODE", "SHELLCODE"]

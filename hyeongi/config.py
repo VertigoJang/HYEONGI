@@ -70,7 +70,13 @@ DEFAULTS = {
                              # resolver it imitates, so blocking it cuts off DNS, not the attacker
                              "1:254"],
             "encrypted_ports": [443, 465, 563, 636, 853, 989, 990, 992, 993, 994, 995, 5061, 8443],
-            "payload_rule_prefixes": ["INDICATOR-SHELLCODE", "SHELLCODE"]},
+            "payload_rule_prefixes": ["INDICATOR-SHELLCODE", "SHELLCODE"],
+            # rule ranges "gid:first-last" that never lead to a block: Suricata's own
+            # events (decoder, stream, protocol parsers), see alerts.IGNORE_RANGES
+            "ignore_ranges": ["1:2200000-2299999"],
+            # rules whose message starts with one of these never block on their own
+            # (shown and reviewed): ET Open's informational sets
+            "review_prefixes": ["ET INFO", "ET HUNTING"]},
     "ml": {"enabled": True, "iface": "eth0",
            "model": "/var/lib/hyeongi/model.joblib",
            "threshold": 0.9, "idle": 15, "active": 120,
