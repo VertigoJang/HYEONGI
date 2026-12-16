@@ -20,8 +20,23 @@ from hyeongi.netinfo import local_context
 
 
 # ----------------------------------------------------------------- inputs ----
-def recent_alerts(paths, last, ignore=None, skipped=None, since=None):
+def in_practice(windows):
+    """Predicate: was this alert raised during a practice (hyeongi.practice.windows)?
+    An alert whose time cannot be read is not: it stays in the review."""
+    windows = list(windows or ())
+    def during(al):
+        if not windows:
+            return False
+        t = alert_time(al.get("ts"))
+        return t is not None and any(a <= t <= b for a, b in windows)
+    return during
+
+
+def recent_alerts(paths, last, ignore=None, skipped=None, since=None, during=None, left=None):
     """Newest `last` alerts per file, aggregated by signature, by source, and per source.
+
+    during: optional predicate (in_practice); alerts it accepts are left out like
+    ignored ones, but counted in left["n"], not in skipped["n"].
 
     Alerts the config ignores (decoder/protocol-anomaly gids, noisy rules) are
     left out of the window instead of using up its slots; their number goes to
@@ -31,8 +46,16 @@ def recent_alerts(paths, last, ignore=None, skipped=None, since=None):
     if isinstance(paths, str):
         paths = [paths]
     alerts = []
+    def want(al):
+        if during is not None and during(al):
+            if left is not None:
+                left["n"] = left.get("n", 0) + 1
+            if skipped is not None:                  # tail_alerts counts every reject there
+                skipped["n"] = skipped.get("n", 0) - 1
+            return False
+        return not ignore(al)
     for path in paths:                       # IDS alerts, then ML detections (gid 9000)
-        alerts += tail_alerts(path, last, want=lambda al: not ignore(al), skipped=skipped,
+        alerts += tail_alerts(path, last, want=want, skipped=skipped,
                               since=since, follow_rotated=True)
     sig = collections.Counter(); src = collections.Counter()
     per_src = collections.defaultdict(collections.Counter)
@@ -65,12 +88,14 @@ def _int(v):
         return -1
 
 
-def ip_summary(paths, ips, minutes=60, ignore=None, now=None, max_bytes=64 * 1024 * 1024):
+def ip_summary(paths, ips, minutes=60, ignore=None, now=None, max_bytes=64 * 1024 * 1024,
+               during=None):
     """Everything each flagged IP did in the last `minutes`, independent of the
     newest-N window: alert count, distinct destination ports, ML flows and
     their highest p, every signature, first and last time seen.
 
-    Files are read backwards until the first alert older than the cutoff."""
+    Files are read backwards until the first alert older than the cutoff.
+    Alerts `during` accepts (a practice window) are not counted at all."""
     ignore = ignore or Ignore()
     now = now or datetime.datetime.now()
     cutoff = now - datetime.timedelta(minutes=minutes)
@@ -92,6 +117,8 @@ def ip_summary(paths, ips, minutes=60, ignore=None, now=None, max_bytes=64 * 102
                     break
                 if t is not None:
                     oldest = t
+                if during is not None and during(al):
+                    continue
                 s = out.get(al["src"])
                 if s is None:
                     continue
@@ -453,6 +480,7 @@ TEXT = {
         "title": "# HYEONGI 검토 보고서",
         "mode_on": "차단 켜짐", "mode_off": "기록만 함, enforce: false",
         "summary": "경보 {n}건, 차단 대상 IP {f}개 ({mode})",
+        "practice": "실습 모드 구간의 경보 {k}건은 이 검토에서 뺐습니다. 경보 파일에는 그대로 있습니다.",
         "infra": "## 1. 이 컴퓨터의 네트워크 장비와 겹치는 IP",
         "infra_note": "아래 IP는 이 컴퓨터가 지금 쓰는 DNS 서버, 게이트웨이, 자기 주소이므로 오탐입니다. "
                       "`protect_local: true`(기본값)이면 차단되지 않습니다. 이 설정을 껐다면 예외 목록에 넣습니다.",
@@ -480,6 +508,7 @@ TEXT = {
         "title": "# HYEONGI triage report",
         "mode_on": "enforcing", "mode_off": "log only, enforce: false",
         "summary": "{n} alerts, {f} flagged IPs ({mode})",
+        "practice": "{k} alerts raised during practice mode were left out of this review. They are still in the alert file.",
         "infra": "## 1. Flagged IPs that are this host's own network infrastructure",
         "infra_note": "These are this host's current DNS servers, gateway or own addresses, so false "
                       "positives. With `protect_local: true` (default) they are never blocked.",
@@ -507,9 +536,11 @@ TEXT = {
 
 
 def render(t, model, n, flagged, review_ips, src, enforce, hits, skip, review, llm_raw, llm_err,
-           stats_text="", review_only=()):
+           stats_text="", review_only=(), practice_left=0):
     mode = t["mode_on"] if enforce else t["mode_off"]
     L = [t["title"], "", t["summary"].format(n=n, f=len(flagged), mode=mode), ""]
+    if practice_left:
+        L += [t["practice"].format(k=practice_left), ""]
     L.append(t["infra"])
     if hits:
         L.append(t["infra_note"]); L.append("")
@@ -632,6 +663,8 @@ def main(argv=None):
                     help="payload signatures may block on their own (config ids.payload_block)")
     ap.add_argument("--payload-prefixes", default=None,
                     help="comma-separated rule-message prefixes treated as payload signatures")
+    ap.add_argument("--include-practice", action="store_true",
+                    help="also review the alerts raised during practice mode (left out by default)")
     a = ap.parse_args(argv)
 
     skip = [s.strip() for s in a.skip.split(",") if s.strip()]
@@ -645,16 +678,22 @@ def main(argv=None):
     files = a.alert_file or ["/var/log/hyeongi/snort/alert_json.txt"]
     if a.settle > 0 and not a.print_prompt:
         settle(files, ignore, a.settle, a.max_wait)
-    skipped = {}
+    skipped, left, during = {}, {}, None
+    if not a.include_practice:
+        try:                                         # the review must not fail over this
+            from hyeongi.practice import windows
+            during = in_practice(windows())
+        except Exception as e:
+            print(f"[!] practice windows not read ({e}): alerts of a practice are not left out")
     since = datetime.datetime.now() - datetime.timedelta(minutes=a.summary_minutes)
-    n, sig, src, per_src = recent_alerts(files, a.last, ignore, skipped, since)
+    n, sig, src, per_src = recent_alerts(files, a.last, ignore, skipped, since, during, left)
     blocked = blocked_ips(a.backend)
     flagged = flagged_ips(src, blocked, skip, a.block_private)
     ctx = local_context()
     hits = infra_hits(flagged, ctx)
     infra = {ip for ip, _ in hits}
     review_ips = [ip for ip in flagged if ip not in infra]   # infra is decided without the LLM
-    summary = ip_summary(files, review_ips[:LLM_LIMIT], a.summary_minutes, ignore)
+    summary = ip_summary(files, review_ips[:LLM_LIMIT], a.summary_minutes, ignore, during=during)
     review_only = review_only_ips(per_src, set(blocked), () if a.payload_block else pfx,
                                   [r for r in a.review_rules.split(",") if r.strip()])
     prompt = build_prompt(n, sig, src, per_src, review_ips, blocked, a.enforce, ctx, a.lang,
@@ -663,6 +702,8 @@ def main(argv=None):
         print(prompt); return 0
     print(f"[*] triage: {n} alerts, {len(flagged)} flagged IPs, "
           f"{len(hits)} on local infrastructure -> {a.model}")
+    if left.get("n"):
+        print(f"[*] {left['n']} alerts raised during practice mode left out (--include-practice reviews them)")
     llm_raw, llm_err, review, st = "", "", None, {}
     if review_ips:
         try:
@@ -691,7 +732,7 @@ def main(argv=None):
     if stx:
         print(f"[*] llm: {stx}")
     out = render(t, st.get("model", a.model), n, flagged, review_ips, counts, a.enforce, hits, skip,
-                 review, llm_raw, llm_err, stx, review_only)
+                 review, llm_raw, llm_err, stx, review_only, left.get("n", 0))
     if a.out:
         with open(a.out, "w", encoding="utf-8") as f:
             f.write(out)

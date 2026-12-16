@@ -127,6 +127,7 @@ python3 -m pytest -q tests
 | `test_practice_status.py` | `practice status --exit-code`가 실습 모드가 아니면 0, 실습 모드면 3, 상태 파일을 읽지 못하면 2를 돌려주는지, 옵션이 없으면 예전처럼 0인지 |
 | `test_not_judged.py` | 학습 데이터에 탐지기가 판정하지 않는 행(이 컴퓨터가 건 접속, 연결의 뒤쪽 조각)이나 방향을 모르는 행이 섞여 있으면 학습이 경고하고 그 수를 기록에 남기는지 (pandas, scikit-learn, joblib이 없으면 건너뜀) |
 | `test_exclude_windows.py` | `--exclude-windows`가 적어 준 시각 구간에 걸친 행을 빼고 구간마다 뺀 수를 알리는지, 맞는 행이 없는 구간을 표시하는지, 읽지 못하는 줄을 파일과 줄 번호로 알리고 아무것도 쓰지 않는지 (pandas가 없으면 건너뜀) |
+| `test_practice_alerts.py` | 실습 모드 구간(끝난 실습은 기록 파일의 시작·종료 줄, 진행 중인 실습은 지금까지)의 경보를 LLM 검토가 빼고 뺀 수를 보고서에 적는지, 구간이 없으면 예전과 같은지, 시각을 읽지 못하는 경보는 남기는지, 끝이 없는 옛 시작 줄을 구간으로 치지 않는지 |
 | `test_detector_destinations.py` | 탐지기가 멀티캐스트·브로드캐스트로 가는 흐름은 판정하지 않고 기록에는 남기는지, 이 컴퓨터로 온 접속은 그대로 판정하는지 |
 | `conftest.py` | 가짜 bpftool과 그 응답 예시 |
 

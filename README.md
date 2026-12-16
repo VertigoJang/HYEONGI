@@ -216,6 +216,11 @@ sudo hyeongi practice record stop
 hyeongi practice records
 ```
 
+실습 모드는 HYEONGI의 서비스만 멈춥니다. HYEONGI가 설치하지 않은 IDS(예: Suricata)는 일부러
+그대로 둡니다. 실습 공격에 그 IDS가 낸 경보는 녹화를 평가할 때 쓰는 자료이기 때문입니다.
+대신 LLM 검토는 실습 모드 구간의 경보를 빼고 보며, 몇 건을 뺐는지 보고서에 적습니다.
+함께 보려면 `python3 -m hyeongi.triage --include-practice`로 실행합니다.
+
 ```bash
 python3 -m ml.make_dataset --flows "/var/lib/hyeongi/flows/*.csv" --label 0 --out ~/hyeongi-data/benign.csv
 python3 -m ml.make_dataset --pcap ~/hyeongi-data/attack.pcap --attacker-ip <공격자 IP> --this-host <이 컴퓨터 IP> --out ~/hyeongi-data/attack.csv

@@ -44,7 +44,10 @@ status --exit-code (for a script that must not run during a practice)
   A caller should treat anything but 0 as "do not run".
 
 Pausing alone (hyeongi pause) keeps detection running; practice mode is for
-when nothing at all should run (an attack from this host, a lab exercise).
+when nothing of HYEONGI should run (an attack from this host, a lab exercise).
+An IDS that is not HYEONGI's (Suricata writing ids.alert_file) is left running
+on purpose: what it says about a practice attack is evidence for judging the
+recording. The LLM review leaves the alerts of practice windows out (windows()).
 Already-blocked IPs: with the XDP backend the blocklist goes with the program;
 nftables blocks stay until they expire.
 """
@@ -219,7 +222,8 @@ def start(memo="", targets=()):
         print(f"    {u:<18} not installed")
     if "hyeongi-ids" in absent and c.get("ids", {}).get("alert_file"):
         print(f"    alerts are read from {c['ids']['alert_file']}: the program writing that file is not "
-              "HYEONGI's and keeps running")
+              "HYEONGI's and is left running on purpose")
+        print("      (its alerts during the practice are kept as evidence; the LLM review leaves them out)")
     for action, why in complaints:
         if why:
             print(f"[!] systemctl {action}: {why.splitlines()[-1]}")
@@ -338,6 +342,54 @@ def end():
     print("[+] training data is clean" if ok else
           "[!] a check failed; see above. Rows of a target: sudo hyeongi practice scrub <IP>")
     return 0 if ok else 1
+
+
+def _log_time(tok):
+    """Local naive datetime of a practice.log time ("2026-12-13T20:41:07+0900"), or None."""
+    import datetime
+    try:
+        return datetime.datetime.strptime(tok, "%Y-%m-%dT%H:%M:%S%z").astimezone().replace(tzinfo=None)
+    except ValueError:
+        try:                                          # written where %z gave nothing
+            return datetime.datetime.strptime(tok[:19], "%Y-%m-%dT%H:%M:%S")
+        except ValueError:
+            return None
+
+
+def windows(now=None):
+    """[(start, end)] of every practice this host knows of, as local naive
+    datetimes, oldest first: the finished ones from practice.log (a `start` line
+    and the next `end` line) and the one going on now (state file; its end is
+    `now`). A `start` line with no `end` after it that is not the practice going
+    on now has no known end and is left out: guessing one would hide alerts that
+    have nothing to do with a practice."""
+    import datetime
+    now = now or datetime.datetime.now()
+    out, open_at = [], None
+    try:
+        with open(LOG, encoding="utf-8", errors="replace") as f:
+            lines = f.readlines()
+    except OSError:
+        lines = []
+    for line in lines:
+        parts = line.split()
+        if len(parts) < 2 or parts[1] not in ("start", "end"):
+            continue
+        t = _log_time(parts[0])
+        if t is None:
+            continue
+        if parts[1] == "start":
+            open_at = t
+        elif open_at is not None:
+            out.append((open_at, t))
+            open_at = None
+    s = state()
+    if s and s.get("start_epoch"):
+        try:
+            out.append((datetime.datetime.fromtimestamp(float(s["start_epoch"])), now))
+        except (TypeError, ValueError, OverflowError, OSError):
+            pass
+    return sorted(out)
 
 
 IN_PRACTICE, CANNOT_TELL = 3, 2      # `status --exit-code`; 0 = not in practice mode

@@ -2,6 +2,27 @@
 
 ## 3.0.0 (in testing)
 
+**The LLM review leaves the alerts of a practice out**
+- rc67: practice mode stops HYEONGI's own services. An IDS that HYEONGI did not install
+  (Suricata writing `ids.alert_file`) keeps running and keeps writing alerts about the
+  practice attack. The bridge that blocks on alerts reads only what is written after it
+  starts, so those alerts never led to a block. The LLM review, however, reads the alerts
+  of the last hour: one that ran after `practice end` reviewed the practice as an attack
+  on this host.
+  - The other IDS is still left running, now on purpose: its alerts about a practice
+    attack are evidence for judging the recording. `practice start` says so.
+  - The review leaves out the alerts raised during a practice, in the newest-N window and
+    in the per-IP evidence, and says how many (terminal and report). They stay in the
+    alert file. `python3 -m hyeongi.triage --include-practice` reviews them as before.
+  - A practice is the time from a `start` line to the next `end` line in `practice.log`,
+    and the one going on now up to now. A `start` line with no `end` that is not the
+    practice going on now is not used: its end is not known.
+  - An alert whose time cannot be read stays in the review. If the practice times cannot
+    be read at all, the review runs as before and says so.
+  - Not done: no margin after `practice end`; an alert an IDS raises later about a
+    practice connection is reviewed.
+  - Tests: 14 more (184).
+
 **Stretches of time can be left out of a dataset**
 - rc66: twice (2026-12-13 20:43 and 2026-12-16 00:31) the mini PC stopped delivering the
   packets it sent with the EF mark (TOS 0xb8), until it was rebooted half an hour later.
