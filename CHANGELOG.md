@@ -2,6 +2,28 @@
 
 ## 3.0.0 (in testing)
 
+**The app and the terminal name the IDS that is really there**
+- rc68: `hyeongi-ids` is the unit of the Snort 3 that HYEONGI runs itself. On a host
+  whose alerts come from Suricata there is no such unit, and the service list of the
+  app, `hyeongi stats` and `hyeongi services` said "hyeongi-ids: not installed" and
+  nothing of the Suricata that was running. It read as if a part of HYEONGI had been
+  removed.
+  - On such a host (no `hyeongi-ids` unit, `ids.alert_file` is an `eve.json`) the lists
+    show `suricata` with its state in place of `hyeongi-ids`, and say what it is: not
+    installed by HYEONGI, left running by practice mode and by `hyeongi stop`.
+  - `hyeongi services` asks the same list as the app (`python3 -m hyeongi.status
+    --services`); it printed the four unit names with systemd's own words before.
+  - `hyeongi logs` follows the IDS that is there (`hyeongi-ids`, `suricata`, or only
+    hyeongid); it named `hyeongi-ids` always.
+  - `hyeongi start` and `hyeongi stop` say that Suricata is not theirs to start or stop.
+  - The app's practice-mode line says that Suricata keeps running on purpose and that
+    the review leaves the alerts of the practice out (rc67).
+  - A host with the Snort unit shows what it showed. A host with neither still shows
+    `hyeongi-ids` as not installed.
+  - Not done: the Windows lists (they already name `hyeongi-suricata`); the app itself
+    has no automatic test.
+  - Tests: 13 more (197).
+
 **The LLM review leaves the alerts of a practice out**
 - rc67: practice mode stops HYEONGI's own services. An IDS that HYEONGI did not install
   (Suricata writing `ids.alert_file`) keeps running and keeps writing alerts about the

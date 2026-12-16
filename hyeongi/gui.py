@@ -221,6 +221,8 @@ class App(QMainWindow):
             f"실습 모드: {ps['start']}부터 HYEONGI 전체 중단 중 ({ps.get('memo') or '메모 없음'}"
             + (f", 대상 {', '.join(ps['targets'])}" if ps.get("targets") else "") + "). "
             "학습 데이터 수집도 멈춰 있고, 위 카드의 수치는 중단 전 마지막 값입니다."
+            + (" IDS(suricata)는 일부러 계속 돌고, 이 구간의 경보는 LLM 검토에서 빠집니다."
+               if status.ids_unit() == status.EXTERNAL_IDS else "")
             + (f"\n실습 데이터 모으는 중: {rec['name']} ({rec['iface']}, {rec['start']}부터). "
                "공격 종류가 바뀌면 종료하고 새 이름으로 다시 시작하세요." if rec else "") if ps else "")
         return ps
@@ -232,8 +234,9 @@ class App(QMainWindow):
         rows = []
         for name, st in svc.items():
             label, col = STATE.get(st, (st, DIM))
+            note = status.SERVICE_NOTE_KO.get(name)
             rows.append(f"<span style='color:{col}'>●</span>&nbsp; {name} "
-                        f"<span style='color:{DIM}'>— {label}</span>")
+                        f"<span style='color:{DIM}'>— {label}" + (f" ({note})" if note else "") + "</span>")
         self.svc_rows.setText("<br>".join(rows) or "-")
         running = svc.get("hyeongid") == "active"
         self.b_power.setText("전체 중단" if running else "전체 가동")

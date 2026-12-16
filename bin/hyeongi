@@ -115,15 +115,15 @@ case "$cmd" in
   train)                    exec python3 -m ml.train "$@" ;;
   eval)                     exec python3 -m ml.eval "$@" ;;
   services|svc)
-    for u in hyeongid hyeongi-ids hyeongi-xdp hyeongi-capture; do
-      printf '  %-22s %s\n' "$u" "$(systemctl is-active "$u" 2>/dev/null || true)"
-    done
+    python3 -m hyeongi.status --services
     printf '  %-22s %s\n' "enforce" "$(python3 -m hyeongi.service show 2>/dev/null | sed -n 's/^enforce: //p')"
     printf '  %-22s %s\n' "backend" "$(python3 -m hyeongi.service show 2>/dev/null | sed -n 's/^backend: //p')"
     python3 -m hyeongi.ctl net 2>/dev/null | sed 's/^/  /'
     ;;
   config)                   exec python3 -m hyeongi.service show "$@" ;;
-  logs)                     exec journalctl -fu hyeongid -u hyeongi-ids ;;
+  logs)
+    ids="$(python3 -m hyeongi.status --ids-unit 2>/dev/null || true)"     # hyeongi-ids, suricata or nothing
+    exec journalctl -fu hyeongid ${ids:+-u "$ids"} ;;
   report)
     need_root
     python3 -m hyeongi.service triage && \

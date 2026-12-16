@@ -8,6 +8,7 @@ HYEONGI는 리눅스에서 systemd 서비스 몇 개로 동작합니다. 모든 
 | `hyeongid` | 데몬. IDS 경보 연동, 머신러닝 탐지(모델이 있을 때), 차단 만료, 한 시간 간격의 LLM 검토 | `install-services.sh` |
 | `hyeongi-capture` | 머신러닝 학습용 정상 트래픽 수집 (패킷 헤더만, `/var/lib/hyeongi/benign-<시작 시각>.pcapNN`, 기본 최대 4 GB) | `install-capture.sh` |
 | `hyeongi-ids` | HYEONGI가 관리하는 Snort 3 센서 (JSON 경보, 포트 스캔 탐지) | `install-snort.sh` |
+| `suricata` | HYEONGI가 설치하지 않는 배포판의 Suricata. `use-suricata.sh`로 경보 파일을 연결한 기기에서는 `hyeongi-ids` 대신 이 서비스가 앱과 `hyeongi services`·`hyeongi stats`에 표시됩니다. `hyeongi stop`과 실습 모드는 이 서비스를 멈추지 않습니다 | 배포판 패키지 |
 | `hyeongi-xdp` | XDP 프로그램 부착 (`backend: xdp`일 때만) | `install-xdp.sh` |
 
 ## 설치

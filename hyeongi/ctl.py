@@ -174,17 +174,21 @@ def start_all():
         subprocess.run(["systemctl", "start", *units], check=False)
 
 
-def start_report(states, reason):
+def start_report(states, reason, ids=None):
     """What `hyeongi start` prints. states: unit -> `systemctl is-active` answer;
     reason: why collection is paused, or None. A unit that did not start is
-    named, with the cause when it is known."""
+    named, with the cause when it is known. ids: (unit, state) of an IDS that is
+    not HYEONGI's (Suricata); named in place of "hyeongi-ids not installed"."""
     up = [u for u in UNITS if states.get(u) == "active"]
     lines = ["[+] HYEONGI started (" + ", ".join(up) + ")" if up else "[x] no HYEONGI service is running"]
     for u in UNITS:
         if u in up:
             continue
         if states.get(u) == "not installed":
-            lines.append(f"    {u} not installed")
+            if u == "hyeongi-ids" and ids:
+                lines.append(f"    IDS: {ids[0]} is {ids[1]} (not HYEONGI's: start and stop leave it as it is)")
+            else:
+                lines.append(f"    {u} not installed")
             continue
         if u == "hyeongi-capture" and reason is not None:
             lines.append(f"    {u} not started: training-data collection is paused ({reason}); "
@@ -358,10 +362,17 @@ def main(argv=None):
             print("[+] HYEONGI started")
         else:
             from hyeongi.collect import pause_reason
-            print(start_report(unit_states(), pause_reason()))
+            from hyeongi import status
+            other = status.ids_unit()
+            print(start_report(unit_states(), pause_reason(),
+                               (other, status._unit_state(other)) if other == status.EXTERNAL_IDS else None))
     elif cmd == "stop":
         stop_all()
         print("[+] HYEONGI stopped; already-blocked IPs stay blocked (clear with: hyeongi flush)")
+        from hyeongi import status
+        if status.ids_unit() == status.EXTERNAL_IDS:
+            print(f"    IDS: {status.EXTERNAL_IDS} is not HYEONGI's and keeps running "
+                  f"(stop it with: sudo systemctl stop {status.EXTERNAL_IDS})")
     elif cmd == "restart":
         restart()
         print("[+] hyeongid restarted")

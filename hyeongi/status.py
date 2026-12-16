@@ -8,6 +8,8 @@ hyeongi.ctl).
 
   python3 -m hyeongi.status          # Korean summary (hyeongi stats)
   python3 -m hyeongi.status --json   # raw status.json
+  python3 -m hyeongi.status --services   # the services as they are now (hyeongi services)
+  python3 -m hyeongi.status --ids-unit   # the unit of the IDS whose alerts are read
 """
 import collections, datetime, glob, json, os, subprocess, sys, threading, time
 from hyeongi.config import WINDOWS, PROGRAMDATA
@@ -100,17 +102,61 @@ def service_states():
         except Exception:
             pass
         return out
+    other = None
     for u in UNITS:
         if not os.path.exists(f"/etc/systemd/system/{u}.service"):
+            if u == "hyeongi-ids":
+                other = ids_unit() if other is None else other
+                if other and other != u:             # the IDS is not HYEONGI's: show that one
+                    out[other] = _unit_state(other)
+                    continue
             out[u] = "missing"
             continue
-        try:
-            r = subprocess.run(["systemctl", "is-active", u], capture_output=True,
-                               text=True, timeout=5)
-            out[u] = r.stdout.strip() or "unknown"
-        except Exception:
-            out[u] = "unknown"
+        out[u] = _unit_state(u)
     return out
+
+
+EXTERNAL_IDS = "suricata"
+# shown next to a service that is not HYEONGI's own
+SERVICE_NOTE_KO = {EXTERNAL_IDS: "IDS · HYEONGI가 설치한 서비스가 아니라 실습 모드와 전체 중단에도 계속 실행"}
+
+
+def _systemctl(*args):
+    """What systemctl answers (one word), "" if it cannot be asked."""
+    try:
+        return subprocess.run(["systemctl", *args], capture_output=True, text=True,
+                              timeout=5).stdout.strip()
+    except Exception:
+        return ""
+
+
+def _unit_state(unit):
+    """`systemctl is-active`, or "missing" for a unit systemd does not know."""
+    if _systemctl("is-enabled", unit) == "not-found":
+        return "missing"
+    return _systemctl("is-active", unit) or "unknown"
+
+
+def ids_unit(alert_file=None, unit_file="/etc/systemd/system/hyeongi-ids.service"):
+    """The unit behind the alerts HYEONGI reads: "hyeongi-ids" (Snort 3 run by
+    HYEONGI) when that unit is installed; "suricata" when it is not and the
+    configured alert file is an eve.json (packaging/use-suricata.sh); None when
+    neither can be told. Up to rc67 the app and `hyeongi stats` listed
+    "hyeongi-ids: not installed" on a Suricata host and said nothing of the IDS
+    that was running."""
+    if WINDOWS:
+        return None
+    if os.path.exists(unit_file):
+        return "hyeongi-ids"
+    if alert_file is None:
+        try:
+            from hyeongi import config
+            alert_file = (config.load(config.DEFAULT_PATH).get("ids") or {}).get("alert_file")
+        except Exception:
+            alert_file = None
+    if os.path.basename(str(alert_file or "")) == "eve.json":
+        return EXTERNAL_IDS
+    return None
 
 
 def live_services(s=None, stale=60):
@@ -277,6 +323,15 @@ STATE_KO = {"active": "실행 중", "inactive": "멈춤", "failed": "실패", "m
             "activating": "시작 중", "unknown": "알 수 없음"}
 
 
+def service_lines(services):
+    """One line per service: name, state, and what it is when it is not HYEONGI's."""
+    out = []
+    for name, st in services.items():
+        note = SERVICE_NOTE_KO.get(name)
+        out.append(f"  {name:<20}: {STATE_KO.get(st, st)}" + (f"  ({note})" if note else ""))
+    return out
+
+
 def summary(s):
     age = time.time() - s["written"]
     L = [f"HYEONGI {s['version']}  (상태 갱신 {age:.0f}초 전)"]
@@ -303,8 +358,7 @@ def summary(s):
                  + (f" {', '.join(s['blocklist'][:5])}" if s["blocklist"] else ""))
     if s.get("xdp_dropped") is not None:
         L.append(f"  XDP가 버린 패킷: {s['xdp_dropped']:,}개 (XDP를 붙인 뒤 누적)")
-    for name, st in s.get("services", {}).items():
-        L.append(f"  {name:<20}: {STATE_KO.get(st, st)}")
+    L += service_lines(s.get("services", {}))
     if s.get("report"):
         L.append("  마지막 검토   : " + datetime.datetime.fromtimestamp(s["report"]["mtime"])
                  .strftime("%m-%d %H:%M"))
@@ -321,6 +375,12 @@ def summary(s):
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    if "--ids-unit" in argv:                  # for `hyeongi logs`: the unit to follow, or nothing
+        print(ids_unit() or "")
+        return 0
+    if "--services" in argv:                  # `hyeongi services`: asked now, no status file needed
+        print("\n".join(service_lines(service_states())))
+        return 0
     try:
         s = read()
     except FileNotFoundError:
