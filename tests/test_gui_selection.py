@@ -39,7 +39,7 @@ def test_the_app_needs_nothing_but_pyside6():
             tops |= {a.name.split(".")[0] for a in x.names}
         elif isinstance(x, ast.ImportFrom):
             tops.add(x.module.split(".")[0])
-    assert tops <= {"datetime", "os", "shutil", "sys", "time", "PySide6", "hyeongi"}
+    assert tops <= {"datetime", "html", "os", "shutil", "sys", "time", "PySide6", "hyeongi"}
 
 
 def test_the_power_button_is_read_by_its_text_and_danger_has_a_style():
@@ -155,3 +155,40 @@ def test_danger_is_switched_by_object_name_and_the_first_column_is_the_ip(win):
     assert w.b_enforce.objectName() == ""
     for name in ("value", "note", "lay"):
         assert hasattr(w.c_mode, name)
+
+
+def test_the_sentence_under_a_number_is_the_cards_tooltip_now(win):
+    w, box, gui = win
+    for c in (w.c_mode, w.c_data, w.c_alerts, w.c_blocked, w.c_list, w.c_report):
+        assert c.note.text() and not c.note.isVisible()
+        assert gui.html.escape(c.note.text()).replace("\n", "<br>") in c.toolTip()
+    w.c_list.note.setText("a <b>\nsecond line")
+    assert "a &lt;b&gt;<br>second line" in w.c_list.toolTip()
+    w.c_list.note.setText("")
+    assert w.c_list.toolTip() == ""
+
+
+def test_the_headline_says_what_the_pill_says(win):
+    w, box, gui = win
+    assert w.h_title.text() == w.pill.text() == "감시 중 · 기록만 함"
+    assert w.h_sub.text() == gui.HERO_SUB["감시 중 · 기록만 함"]
+    box["s"] = dict(state(["203.0.113.7"]), enforce=True)
+    w.refresh()
+    assert w.h_title.text() == w.pill.text() == "보호 중 · 차단 켜짐"
+    assert gui.RED in w.h_title.styleSheet()
+
+
+def test_every_state_the_pill_can_show_has_its_sentence():
+    with open(SRC, encoding="utf-8") as f:
+        src = f.read()
+    body = src[src.index("        if ps:\n            text, color"):src.index("        self.pill.setText(text)")]
+    names = {x.value for x in ast.walk(ast.parse("if 1:\n" + body)) if isinstance(x, ast.Constant)
+             and isinstance(x.value, str) and not x.value.startswith("#")} - {"demo", "enforce", "paused"}
+    hero = src[src.index("HERO_SUB = {"):src.index("class App(QMainWindow)")]
+    assert len(names) == 7 and all(f'"{n}":' in hero for n in names)
+
+
+def test_cut_off_table_text_can_be_read_in_a_tooltip(win):
+    w, box, gui = win
+    assert "203.0.113.7" in w.t_flag.item(0, 0).toolTip()
+    assert gui.os.path.exists(gui.CHEVRON)

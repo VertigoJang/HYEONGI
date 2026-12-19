@@ -3,6 +3,24 @@
 ## 3.0.0 (in testing)
 
 **The app: new look, and the buttons act on the IP that was selected**
+- rc71: the status tab says the state in one headline, and the grid is a grid of tiles.
+  - Headline (hero) across the top of the status tab: the words of the pill in the
+    header, large and in the state's colour, with one sentence on what the state means
+    (`HERO_SUB`; a test fails if a state is added without its sentence).
+  - Tiles in four columns and two widths: today's alerts and the training data are the
+    wide ones with the large numbers. Rounder corners, a lighter edge, a highlight under
+    the pointer.
+  - The grey sentence under each number moved into the tile's tooltip; a small "i" at
+    the tile's top right says there is one. `card().note.setText(...)` is still what the
+    code calls: the label is kept, hidden, and hands its text to the tooltip.
+  - Tooltips: come up after 0.25 s (Qt's 0.7 s), wrap at a fixed width, have an accent
+    edge. Every button says what it does (which ones ask first, which act at once), and
+    a table cell shows its full text, which the table cuts short.
+  - Drop-downs (the interface list when recording a practice) and menus: an arrow of
+    their own (`assets/chevron-down.svg`), an accent edge when open, rows 28 px high
+    with the selected one filled.
+  - Window 1080x880 (was 1040x720). Unchanged: every action and every question.
+  - Tests: 4 more (236; 227 passed, 9 skipped where PySide6 is not installed).
 - rc70: the window was restyled in a separate design session and checked against the
   list of names the logic leans on before it came back.
   - Fixed: the tables kept the selection on a row number. The app refills them every

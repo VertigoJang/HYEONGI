@@ -10,7 +10,7 @@ password or fingerprint), an elevated process on Windows.
 
 Needs PySide6:  python3 -m pip install --user PySide6-Essentials
 """
-import datetime, os, shutil, sys, time
+import datetime, html, os, shutil, sys, time
 
 try:
     from PySide6.QtCore import Qt, QTimer, QProcess, QSize, QRectF, QPropertyAnimation, QEasingCurve
@@ -19,7 +19,7 @@ try:
         QApplication, QWidget, QMainWindow, QLabel, QPushButton, QVBoxLayout, QHBoxLayout,
         QGridLayout, QTabWidget, QTableWidget, QTableWidgetItem, QHeaderView, QTextBrowser,
         QMessageBox, QFrame, QAbstractItemView, QInputDialog, QSizePolicy, QScrollArea,
-        QStyledItemDelegate, QStyleOptionViewItem, QStyle)
+        QStyledItemDelegate, QStyleOptionViewItem, QStyle, QProxyStyle)
 except ImportError:
     sys.exit("PySide6 is not installed:  python3 -m pip install --user PySide6-Essentials")
 
@@ -28,6 +28,7 @@ from hyeongi.config import WINDOWS
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ICON = os.path.join(ROOT, "assets", "hyeongi.svg")
+CHEVRON = os.path.join(ROOT, "assets", "chevron-down.svg").replace("\\", "/")   # QSS wants forward slashes
 
 # Surfaces: three steps of lightness instead of drop shadows.
 BG, PANEL, RAISED = "#09090b", "#111114", "#18181b"
@@ -50,8 +51,8 @@ STYLE = f"""
 QWidget {{ color: {TEXT}; }}
 QMainWindow {{ background: {BG}; }}
 QDialog {{ background: {PANEL}; }}
-QToolTip {{ background: {RAISED}; color: {TEXT}; border: 1px solid {LINE_HI};
-            border-radius: 6px; padding: 5px 8px; }}
+QToolTip {{ background: #27272a; color: #fafafa; border: 1px solid {ACCENT_HI};
+            border-radius: 6px; padding: 8px 10px; font-size: 9.5pt; }}
 
 QTabWidget::pane {{ border: none; border-top: 1px solid {LINE}; top: -1px; background: {BG}; }}
 QTabBar {{ background: transparent; outline: 0; }}
@@ -60,10 +61,17 @@ QTabBar::tab {{ background: transparent; color: {FAINT}; padding: 9px 2px; margi
 QTabBar::tab:hover {{ color: {DIM}; }}
 QTabBar::tab:selected {{ color: {TEXT}; border-bottom: 2px solid {ACCENT_HI}; }}
 
-QFrame#card {{ background: {PANEL}; border: 1px solid {LINE}; border-radius: 8px; }}
-QLabel#cardTitle {{ color: {DIM}; font-size: 9pt; font-weight: 500; }}
+QFrame#card {{ background: {PANEL}; border: 1px solid {LINE_HI}; border-radius: 14px; }}
+QFrame#card:hover {{ background: #141418; border-color: {rgba('#ffffff', 0.30)}; }}
+QFrame#card[tile="wide"] {{ background: {RAISED}; }}
+QFrame#card[tile="wide"]:hover {{ background: #1c1c20; }}
+QLabel#cardTitle {{ color: {DIM}; font-size: 9pt; font-weight: 600; }}
 QLabel#cardValue {{ color: {TEXT}; }}
 QLabel#cardNote {{ color: {FAINT}; font-size: 8.5pt; }}
+QLabel#cardInfo {{ color: {FAINT}; font-size: 9pt; border: 1px solid {LINE_HI}; border-radius: 8px;
+                   min-width: 16px; max-width: 16px; min-height: 16px; max-height: 16px; }}
+QLabel#heroKicker {{ color: {DIM}; font-size: 9pt; font-weight: 600; }}
+QLabel#heroSub {{ color: {DIM}; font-size: 10.5pt; }}
 QLabel#section {{ color: {TEXT}; font-size: 10pt; font-weight: 600; }}
 QLabel#brand {{ color: #fafafa; }}
 QLabel#muted {{ color: {DIM}; }}
@@ -111,10 +119,23 @@ QLabel#fieldHint {{ color: {FAINT}; font-size: 8.5pt; }}
 QLineEdit {{ background: {BG}; border: 1px solid {LINE_HI}; border-radius: 6px; padding: 6px 9px;
              selection-background-color: {ACCENT}; }}
 QLineEdit:focus {{ border-color: {ACCENT_HI}; }}
-QComboBox {{ background: {BG}; border: 1px solid {LINE_HI}; border-radius: 6px; padding: 5px 9px; }}
-QComboBox:focus {{ border-color: {ACCENT_HI}; }}
-QComboBox QAbstractItemView {{ background: {RAISED}; border: 1px solid {LINE_HI}; outline: 0;
-                               selection-background-color: {rgba(ACCENT_HI, 0.25)}; }}
+QComboBox {{ background: {RAISED}; border: 1px solid {LINE_HI}; border-radius: 6px;
+             padding: 6px 34px 6px 10px; min-height: 20px; }}
+QComboBox:hover {{ border-color: {rgba('#ffffff', 0.30)}; }}
+QComboBox:focus, QComboBox:on {{ border-color: {ACCENT_HI}; }}
+QComboBox::drop-down {{ subcontrol-origin: padding; subcontrol-position: center right; width: 30px;
+                        border: none; border-left: 1px solid {LINE_HI}; }}
+QComboBox::down-arrow {{ image: url("{CHEVRON}"); width: 12px; height: 12px; }}
+QComboBox QAbstractItemView {{ background: #27272a; color: {TEXT}; border: 1px solid {ACCENT_HI};
+                               border-radius: 6px; padding: 4px; outline: 0;
+                               selection-background-color: {ACCENT}; selection-color: #ffffff; }}
+QComboBox QAbstractItemView::item {{ min-height: 28px; padding: 2px 8px; border-radius: 4px; }}
+QComboBox QAbstractItemView::item:hover {{ background: {rgba(ACCENT_HI, 0.30)}; }}
+QMenu {{ background: #27272a; color: {TEXT}; border: 1px solid {LINE_HI}; border-radius: 6px; padding: 4px; }}
+QMenu::item {{ padding: 6px 22px 6px 12px; border-radius: 4px; }}
+QMenu::item:selected {{ background: {ACCENT}; color: #ffffff; }}
+QMenu::item:disabled {{ color: #5c5c64; }}
+QMenu::separator {{ height: 1px; background: {LINE}; margin: 4px 6px; }}
 QMessageBox QPushButton, QInputDialog QPushButton {{ min-width: 72px; }}
 
 QScrollBar:vertical {{ background: transparent; width: 10px; margin: 2px; }}
@@ -174,16 +195,46 @@ def hhmm(t):
     return datetime.datetime.fromtimestamp(t).strftime("%m-%d %H:%M") if t else ""
 
 
-def card(title):
-    f = QFrame(); f.setObjectName("card")
-    lay = QVBoxLayout(f); lay.setContentsMargins(16, 14, 16, 14); lay.setSpacing(4)
+def tip(text):
+    """Tooltip text as rich text: Qt wraps rich-text tooltips, plain ones run off the screen."""
+    if not text:
+        return ""
+    body = html.escape(str(text)).replace("\n", "<br>")
+    if len(str(text)) <= 36 and "\n" not in str(text):
+        return f"<qt><span style='white-space:nowrap'>{body}</span></qt>"
+    return f"<qt><table width='330' cellspacing='0' cellpadding='0'><tr><td>{body}</td></tr></table></qt>"
+
+
+class TipNote(QLabel):
+    """The sentence that stood under a card's number. It is not shown in the card
+    any more: whatever is set here becomes the card's tooltip (the small "i" at the
+    card's top right says there is one)."""
+    def __init__(self, owner, info):
+        super().__init__("", owner)
+        self.setObjectName("cardNote"); self.hide()
+        self._owner, self._info = owner, info
+
+    def setText(self, text):
+        super().setText(text)
+        self._owner.setToolTip(tip(text))
+        self._info.setVisible(bool(text))
+
+
+def card(title, big=False):
+    """One tile of the grid. `big` tiles are the wide ones: larger number, lighter surface."""
+    f = QFrame(); f.setObjectName("card"); f.setAttribute(Qt.WA_Hover, True)
+    if big:
+        f.setProperty("tile", "wide")
+    lay = QVBoxLayout(f); lay.setContentsMargins(18, 16, 18, 16); lay.setSpacing(6)
+    top = QHBoxLayout(); top.setSpacing(6)
     t = QLabel(title); t.setObjectName("cardTitle")
+    i = QLabel("i"); i.setObjectName("cardInfo"); i.setAlignment(Qt.AlignCenter); i.hide()
+    top.addWidget(t); top.addStretch(1); top.addWidget(i)
     v = QLabel("-"); v.setObjectName("cardValue")
-    v.setFont(tabular(ui_font(19, QFont.Weight.DemiBold)))
-    n = QLabel(""); n.setObjectName("cardNote"); n.setWordWrap(True)
-    lay.addWidget(t); lay.addSpacing(2); lay.addWidget(v); lay.addWidget(n)
+    v.setFont(tabular(ui_font(34 if big else 22, QFont.Weight.Bold if big else QFont.Weight.DemiBold)))
+    lay.addLayout(top); lay.addWidget(v)
     lay.addStretch(1)                 # widgets added later (buttons) sit at the bottom
-    f.value, f.note, f.lay = v, n, lay
+    f.value, f.note, f.lay = v, TipNote(f, i), lay
     return f
 
 
@@ -209,6 +260,7 @@ def table(headers):
 
 def cell(text, color=None):
     it = QTableWidgetItem(str(text))
+    it.setToolTip(tip(text))          # long reasons and alert texts are cut short in the table
     if color:
         it.setForeground(QColor(color))
     return it
@@ -255,12 +307,32 @@ class PillDelegate(QStyledItemDelegate):
         return QSize(s.width() + 28, s.height())
 
 
+class Style(QProxyStyle):
+    """Fusion, with tooltips that come up after a quarter of a second (Qt waits 0.7 s)."""
+    def styleHint(self, hint, option=None, widget=None, returnData=None):
+        if hint == QStyle.SH_ToolTip_WakeUpDelay:
+            return 250
+        return super().styleHint(hint, option, widget, returnData)
+
+
+# The headline of the status tab says the state; this line says what the state means.
+HERO_SUB = {
+    "실습 모드 · 전체 중단": "공격 실습 중이라 탐지·차단·학습 데이터 수집을 모두 멈췄습니다.",
+    "전체 중단됨": "hyeongid가 멈춰 있습니다. 탐지도 차단도 돌지 않습니다.",
+    "시연 모드 · 차단 켜짐": "시연용 설정으로 돌고 있습니다. 탐지된 IP는 실제로 차단됩니다.",
+    "시연 모드 · 기록만 함": "시연용 설정으로 돌고 있습니다. 차단하지 않고 기록만 합니다.",
+    "학습 데이터 수집 일시정지": "탐지는 계속하고, 학습 데이터 저장만 멈췄습니다.",
+    "보호 중 · 차단 켜짐": "탐지된 IP를 실제로 차단하고 있습니다.",
+    "감시 중 · 기록만 함": "탐지하고 기록만 합니다. 아직 아무것도 차단하지 않습니다.",
+}
+
+
 class App(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("HYEONGI")
         self.setWindowIcon(QIcon(ICON))
-        self.resize(1040, 720)
+        self.resize(1080, 880)
         self.s = None
         self.proc = None
         self.report_mtime = None
@@ -302,48 +374,78 @@ class App(QMainWindow):
 
     # ------------------------------------------------------------- tabs -----
     def _status_tab(self):
-        w = QWidget(); g = QGridLayout(w); g.setContentsMargins(0, 16, 0, 0); g.setSpacing(12)
+        w = QWidget(); g = QGridLayout(w); g.setContentsMargins(0, 16, 0, 0); g.setSpacing(14)
+
+        # hero: what HYEONGI is doing right now, in one headline
+        self.hero = QFrame(); self.hero.setObjectName("hero")
+        hl = QHBoxLayout(self.hero); hl.setContentsMargins(24, 18, 24, 18); hl.setSpacing(18)
+        mark = QLabel(); mark.setPixmap(QIcon(ICON).pixmap(QSize(56, 56)))
+        col = QVBoxLayout(); col.setSpacing(4)
+        k = QLabel("지금 상태"); k.setObjectName("heroKicker")
+        self.h_title = QLabel("-"); self.h_title.setFont(ui_font(27, QFont.Weight.Bold))
+        self.h_sub = QLabel(""); self.h_sub.setObjectName("heroSub"); self.h_sub.setWordWrap(True)
+        col.addWidget(k); col.addWidget(self.h_title); col.addWidget(self.h_sub)
+        hl.addWidget(mark, 0, Qt.AlignVCenter); hl.addLayout(col, 1)
+        self._hero("-", STEEL)
+
         self.c_mode = card("차단 모드")
         self.b_enforce = QPushButton(""); self.b_enforce.clicked.connect(self.toggle_enforce)
-        self.c_mode.lay.addSpacing(8); self.c_mode.lay.addWidget(self.b_enforce, 0, Qt.AlignLeft)
-        self.c_data = card("학습 데이터 (정상 트래픽 flow)")
+        self.b_enforce.setToolTip(tip("탐지된 IP를 실제로 차단할지, 기록만 할지 바꿉니다. 켤 때는 한 번 더 묻습니다."))
+        self.c_mode.lay.addSpacing(6); self.c_mode.lay.addWidget(self.b_enforce, 0, Qt.AlignLeft)
+        self.c_data = card("학습 데이터 (정상 트래픽 flow)", big=True)
         self.b_pause = QPushButton(""); self.b_pause.clicked.connect(self.toggle_pause)
-        self.c_data.lay.addSpacing(8); self.c_data.lay.addWidget(self.b_pause, 0, Qt.AlignLeft)
-        self.c_alerts = card("오늘 경보")
+        self.b_pause.setToolTip(tip("공격 실습 전에 누르면 학습 데이터 저장만 멈춥니다. 탐지는 계속됩니다."))
+        self.c_data.lay.addSpacing(6); self.c_data.lay.addWidget(self.b_pause, 0, Qt.AlignLeft)
+        self.c_alerts = card("오늘 경보", big=True)
         self.c_blocked = card("오늘 차단 / 차단 예정")
         self.c_list = card("지금 차단 목록")
         self.c_report = card("마지막 LLM 검토")
-        # row 0: numbers only (KPI) · row 1: the two switches · row 2: services
-        g.addWidget(self.c_alerts, 0, 0); g.addWidget(self.c_blocked, 0, 1)
-        g.addWidget(self.c_list, 0, 2); g.addWidget(self.c_report, 0, 3)
-        g.addWidget(self.c_mode, 1, 0, 1, 2); g.addWidget(self.c_data, 1, 2, 1, 2)
+        # bento grid, four columns: the hero across the top, then tiles of two widths
+        g.addWidget(self.hero, 0, 0, 1, 4)
+        g.addWidget(self.c_alerts, 1, 0, 1, 2); g.addWidget(self.c_blocked, 1, 2); g.addWidget(self.c_list, 1, 3)
+        g.addWidget(self.c_mode, 2, 0); g.addWidget(self.c_data, 2, 1, 1, 2); g.addWidget(self.c_report, 2, 3)
 
-        svc = QFrame(); svc.setObjectName("card")
-        sl = QVBoxLayout(svc); sl.setContentsMargins(16, 14, 16, 14); sl.setSpacing(10)
+        svc = QFrame(); svc.setObjectName("card"); svc.setAttribute(Qt.WA_Hover, True)
+        sl = QVBoxLayout(svc); sl.setContentsMargins(18, 16, 18, 16); sl.setSpacing(10)
         t = QLabel("서비스"); t.setObjectName("cardTitle"); sl.addWidget(t)
         self.svc_rows = QLabel(""); self.svc_rows.setTextFormat(Qt.RichText)
         sl.addWidget(self.svc_rows)
         brow = QHBoxLayout(); brow.setSpacing(8)
         self.b_power = QPushButton("전체 중단")
         self.b_power.clicked.connect(self.toggle_power)
+        self.b_power.setToolTip(tip("HYEONGI의 서비스를 모두 멈추거나 다시 켭니다. 이미 차단된 IP는 그대로 남습니다."))
         b = QPushButton("hyeongid 다시 시작"); b.clicked.connect(lambda: self.ctl(["restart"]))
+        b.setToolTip(tip("설정 파일을 고친 뒤 누르면 새 설정으로 다시 시작합니다."))
         self.b_practice = QPushButton("실습 모드 시작")
         self.b_practice.clicked.connect(self.toggle_practice)
+        self.b_practice.setToolTip(tip("공격 실습 동안 HYEONGI를 완전히 멈춥니다. 끝낼 때 학습 데이터가 깨끗한지 점검합니다."))
         self.b_record = QPushButton("실습 데이터 모으기")
         self.b_record.clicked.connect(self.toggle_record)
+        self.b_record.setToolTip(tip("실습망의 공격을 공격 데이터로 녹화합니다 (패킷 헤더만). 공격 한 종류마다 따로 모으세요."))
         self.b_record.setVisible(False)                 # only while practice mode is on
         self.l_practice = QLabel(""); self.l_practice.setObjectName("practiceNote")
         self.l_practice.setWordWrap(True)
         for x in (self.b_practice, self.b_record, self.b_power, b):
             x.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Fixed); brow.addWidget(x)
         brow.addStretch(1); sl.addLayout(brow); sl.addWidget(self.l_practice)
-        g.addWidget(svc, 2, 0, 1, 4)
+        g.addWidget(svc, 3, 0, 1, 4)
         for c in range(4):
             g.setColumnStretch(c, 1)
-        g.setRowStretch(3, 1)
+        g.setRowStretch(4, 1)
         sa = QScrollArea(); sa.setObjectName("plain"); sa.setWidgetResizable(True)
         sa.setFrameShape(QFrame.NoFrame); sa.setWidget(w)   # short windows scroll instead of clipping
         return sa
+
+    def _hero(self, text, color):
+        """Headline of the status tab: the same words as the pill in the header, large,
+        with one sentence on what they mean. Display only."""
+        self.h_title.setText(text)
+        self.h_title.setStyleSheet(f"color:{color};background:transparent")
+        self.h_sub.setText(HERO_SUB.get(text, ""))
+        self.hero.setStyleSheet(
+            f"QFrame#hero {{ border: 1px solid {rgba(color, 0.45)}; border-radius: 18px;"
+            f" background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {rgba(color, 0.22)},"
+            f" stop:0.55 {rgba(color, 0.06)}, stop:1 {PANEL}); }}")
 
     def _blocks_tab(self):
         w = QWidget(); h = QHBoxLayout(w); h.setContentsMargins(0, 16, 0, 0); h.setSpacing(12)
@@ -358,8 +460,11 @@ class App(QMainWindow):
         v.addWidget(self.t_flag, 3)
         row = QHBoxLayout(); row.setSpacing(8)
         b0 = QPushButton("선택한 IP 차단"); b0.setObjectName("danger"); b0.clicked.connect(self.block)
+        b0.setToolTip(tip("위 표에서 고른 IP를 지금 차단합니다. 차단 전에 한 번 더 묻습니다."))
         b1 = QPushButton("선택한 IP 차단 해제"); b1.clicked.connect(self.unblock)
+        b1.setToolTip(tip("위 표에서 고른 IP의 차단을 바로 풉니다. 묻지 않고 실행합니다."))
         b2 = QPushButton("선택한 IP를 예외에 추가 (앞으로 차단 안 함)"); b2.clicked.connect(self.add_skip)
+        b2.setToolTip(tip("고른 IP를 설정 파일의 예외 목록에 넣습니다. 앞으로 이 IP는 차단하지 않습니다."))
         row.addWidget(b0); row.addWidget(b1); row.addWidget(b2); row.addStretch(1)
         v.addLayout(row)
         v.addSpacing(10)
@@ -383,6 +488,7 @@ class App(QMainWindow):
         self.l_report = QLabel(""); self.l_report.setObjectName("muted")
         b = QPushButton("지금 검토 실행"); b.setObjectName("primary")
         b.clicked.connect(lambda: self.ctl(["triage"], "검토 중… (1~3분)"))
+        b.setToolTip(tip("한 시간마다 도는 LLM 검토를 지금 한 번 실행합니다. 1~3분 걸립니다."))
         row.addWidget(self.l_report); row.addStretch(1); row.addWidget(b)
         v.addLayout(row)
         self.report = QTextBrowser(); self.report.setOpenExternalLinks(False)
@@ -559,6 +665,7 @@ class App(QMainWindow):
             text, color = "감시 중 · 기록만 함", STEEL
         self.pill.setText(text)
         self.pill.setStyleSheet(pill_style(color, 12, "4px 12px"))
+        self._hero(text, color)
 
         # cards
         self.c_mode.value.setText("차단 켜짐" if s["enforce"] else "기록만 함")
@@ -836,7 +943,7 @@ def main():
     app = QApplication(sys.argv)
     app.setApplicationName("HYEONGI")
     app.setDesktopFileName("hyeongi")
-    app.setStyle("Fusion")                # same base look on Linux and Windows; QSS paints over it
+    app.setStyle(Style("Fusion"))         # same base look on Linux and Windows; QSS paints over it
     pal = app.palette()
     for role, c in ((QPalette.Window, BG), (QPalette.WindowText, TEXT), (QPalette.Base, PANEL),
                     (QPalette.AlternateBase, RAISED), (QPalette.Button, RAISED), (QPalette.ButtonText, TEXT),
