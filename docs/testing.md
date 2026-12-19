@@ -130,6 +130,7 @@ python3 -m pytest -q tests
 | `test_practice_alerts.py` | 실습 모드 구간(끝난 실습은 기록 파일의 시작·종료 줄, 진행 중인 실습은 지금까지)의 경보를 LLM 검토가 빼고 뺀 수를 보고서에 적는지, 구간이 없으면 예전과 같은지, 시각을 읽지 못하는 경보는 남기는지, 끝이 없는 옛 시작 줄을 구간으로 치지 않는지 |
 | `test_ids_service_row.py` | Suricata를 쓰는 기기에서 앱·`hyeongi stats`·`hyeongi services`·`hyeongi start`가 "hyeongi-ids 설치 안 됨" 대신 suricata와 그 상태를 보여 주는지, Snort를 쓰는 기기는 예전과 같은지, 둘 다 아니면 여전히 설치 안 됨으로 알리는지 |
 | `test_suricata_events.py` | Suricata가 스스로 내는 알림(sid 2200000~2299999)으로 차단하지 않는지, ET INFO·ET HUNTING 규칙은 검토만 하는지, 공격 규칙(ET SCAN, ET DOS, HYEONGI 규칙)은 그대로 차단으로 이어지는지, 범위와 접두어를 설정으로 비울 수 있는지 |
+| `test_gui_selection.py` | 앱의 표가 갱신되어 행이 밀려도 선택이 고른 IP에 남는지(차단 해제가 다른 IP에 적용되지 않는지), 그 IP가 사라지면 선택이 풀리는지, 닫은 상세 창이 갱신 때 다시 열리지 않는지, 디자인을 바꿔도 로직이 쓰는 이름과 "전체 중단" 글자, danger 표시가 남아 있는지. 창을 여는 6개는 PySide6가 없으면 건너뜀 |
 | `test_detector_destinations.py` | 탐지기가 멀티캐스트·브로드캐스트로 가는 흐름은 판정하지 않고 기록에는 남기는지, 이 컴퓨터로 온 접속은 그대로 판정하는지 |
 | `conftest.py` | 가짜 bpftool과 그 응답 예시 |
 

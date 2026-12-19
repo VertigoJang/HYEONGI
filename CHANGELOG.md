@@ -2,6 +2,28 @@
 
 ## 3.0.0 (in testing)
 
+**The app: new look, and the buttons act on the IP that was selected**
+- rc70: the window was restyled in a separate design session and checked against the
+  list of names the logic leans on before it came back.
+  - Fixed: the tables kept the selection on a row number. The app refills them every
+    three seconds, and a new first row moved every IP one row down, so the selected row
+    then held another IP. "Unblock the selected IP" asks no question and would have
+    unblocked that other IP; block and "add to exceptions" name the IP in their question.
+    Now the selection follows the IP (for an alert, the whole row), and when that IP has
+    left the table nothing is selected and the buttons ask to select one.
+  - Look: darker surfaces in three steps with hairlines, one accent colour, state
+    colours as low-saturation pills in the tables, fixed-width digits for IPs, counts,
+    times and rule IDs (JetBrains Mono, D2Coding, ... or the system's fixed font), rows
+    30 px high. Status tab: four number cards, the two switches, services. A short
+    window scrolls instead of clipping. Window 1040x720 (was 980x680).
+  - New, read-only: a drawer at the right of the "blocks, alerts" tab shows the selected
+    row in full (the reason and the alert text are cut short in the table).
+  - Unchanged: every action, every question and warning, the keys read from the status
+    file, the arguments given to `hyeongi ctl`, the three-second refresh. The action
+    methods are identical to rc69 character for character. No new package.
+  - Tests: 9 more (232). Six open the window on Qt's offscreen platform and are skipped
+    where PySide6 is not installed (226 passed, 6 skipped on a host without a desktop).
+
 **Suricata's own events and informational rules do not block**
 - rc69: an alert that is on no list leads to a block. The lists were filled for Snort
   (its decoder, stream and protocol inspectors, pings, sweeps); for Suricata they held
