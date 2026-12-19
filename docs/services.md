@@ -143,6 +143,33 @@ sudo bash packaging/install-xdp.sh --revert             # nftables로 되돌리�
 `enforce:`는 집행 방식과 별개입니다. `enforce: false`이면 어느 쪽 차단 목록에도 아무것도
 쓰지 않습니다.
 
+## LLM 검토와 Ollama
+
+LLM 검토는 한 시간마다 돌지만, 판단할 주소가 하나도 없으면 모델을 부르지 않고 보고서만 씁니다.
+모델을 부른 때와 그 결과는 `journalctl -u hyeongid`에 `triage [*] llm: ...` 줄로 남습니다.
+
+Ollama를 늘 켜 두지 않는 컴퓨터에서는 검토가 모델을 부를 때만 켜고 끝나면 끄게 할 수 있습니다.
+
+```yaml
+triage:
+  start_cmd: systemctl --user -M USER@ start ollama-hold@hyeongi.service
+  stop_cmd: systemctl --user -M USER@ stop ollama-hold@hyeongi.service
+  start_wait: 45
+```
+
+- `start_cmd`는 모델을 부르기 직전에, `stop_cmd`는 검토가 끝난 뒤(실패해도) 실행됩니다. 셸을 거치지
+  않으므로 `|`, `&&`, 따옴표 안의 변수는 쓸 수 없습니다.
+- 두 명령은 Ollama가 이미 켜져 있어도 **항상** 실행됩니다. 다른 프로그램이 켜 둔 Ollama는 그
+  프로그램이 검토 도중에 끌 수 있기 때문입니다. 그래서 Ollama 서비스 자체를 켜고 끄는 명령을 넣으면
+  안 됩니다. 같은 Ollama를 쓰는 다른 프로그램의 작업을 끊게 됩니다.
+- 넣을 것은 "HYEONGI가 쓰는 중"이라는 표시 유닛입니다. Ollama 서비스에 `StopWhenUnneeded=yes`를 주고,
+  쓰는 프로그램마다 `Requires=`와 `After=`로 그 서비스를 요구하는 유닛(위 예의
+  `ollama-hold@이름.service`)을 켜고 끄면, 표시가 하나도 남지 않았을 때만 systemd가 Ollama를 끕니다.
+- `hyeongid`는 관리자 권한으로 돌고 Ollama는 보통 사용자 서비스이므로, 명령에 `--user -M 사용자@`를
+  붙입니다. 그 사용자가 로그인해 있지 않으면 시작 명령이 실패하고, 그 검토는 "LLM 실패"로 남습니다.
+- 설정한 뒤에는 `sudo hyeongi ctl triage check`로 시작, 응답, 모델 유무, 종료를 한 번에 확인합니다.
+  모델에게 묻지는 않습니다.
+
 ## firewalld, ufw와의 관계
 
 HYEONGI는 firewalld나 ufw의 규칙을 건드리지 않습니다. 모든 규칙은 별도의 nftables 테이블

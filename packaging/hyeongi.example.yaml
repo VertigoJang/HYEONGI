@@ -83,6 +83,12 @@ triage:                   # "Inspection": read-only LLM review of flagged IPs (l
   keep_alive: 5m          # how long Ollama keeps the model loaded after a review
   retries: 1              # after a refused connection or a 5xx, 10 s apart
   fallback_model: qwen2.5:3b   # used if the main model fails or runs mostly on the CPU (empty = off)
+  # Ollama only while a review needs it (docs/services.md, "LLM 검토와 Ollama"). Empty = Ollama is
+  # expected to be running. Both commands are always run around a review that asks the model, so
+  # start and stop a unit of HYEONGI's own that the Ollama service is needed by, not the service.
+  # start_cmd: systemctl --user -M USER@ start ollama-hold@hyeongi.service
+  # stop_cmd: systemctl --user -M USER@ stop ollama-hold@hyeongi.service
+  # start_wait: 45          # seconds to wait for Ollama to answer after start_cmd
   lang: Korean
   out: /var/lib/hyeongi/triage/report.txt
 

@@ -2,6 +2,24 @@
 
 ## 3.0.0 (in testing)
 
+**Ollama only while a review needs it**
+- rc72: the LLM review can start Ollama before it asks the model and stop it afterwards,
+  for a computer where Ollama is not left running.
+  - `triage.start_cmd`, `triage.stop_cmd`, `triage.start_wait` (new, default empty, empty,
+    45): run without a shell around a review that asks the model; the stop command is run
+    whatever the outcome, also when the start failed. With no `start_cmd` nothing changes.
+  - Both are always run, also when Ollama already answers: whoever started it may stop it
+    in the middle of the review. They are therefore meant for a unit of HYEONGI's own that
+    the Ollama service is needed by (`StopWhenUnneeded=yes` on the service, one such unit
+    per program), not for the service itself. docs/services.md, "LLM 검토와 Ollama".
+  - `hyeongi ctl triage check` (`python3 -m hyeongi.triage --engine-check`): start, does
+    Ollama answer, is the model there, stop. Asks the model nothing.
+  - The journal now says when the model was asked. hyeongid logged the last line of a
+    review only ("wrote the report"), so a week of the journal could not tell whether the
+    model had been asked once or never; the review keeps only its last report. Lines with
+    "llm:" (asking, started, statistics, stopped) and Ollama errors are logged as well.
+  - Tests: 12 more (248; 239 passed, 9 skipped where PySide6 is not installed).
+
 **The app: new look, and the buttons act on the IP that was selected**
 - rc71: the status tab says the state in one headline, and the grid is a grid of tiles.
   - Headline (hero) across the top of the status tab: the words of the pill in the

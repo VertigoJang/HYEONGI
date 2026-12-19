@@ -44,6 +44,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("component", choices=["ids", "snort", "ml", "triage", "show"])
     ap.add_argument("--config", default=None)
+    ap.add_argument("--engine-check", action="store_true",
+                    help="triage: only try triage.start_cmd / stop_cmd and say whether Ollama answers")
     a = ap.parse_args()
     if a.component == "snort":                # old name, same component
         a.component = "ids"
@@ -123,6 +125,11 @@ def main():
             argv += ["--review-prefixes", ",".join(c["ids"]["review_prefixes"] or [])]
         if c["ids"].get("payload_block"):
             argv += ["--payload-block"]
+        if sect.get("start_cmd"):
+            argv += ["--start-cmd", str(sect["start_cmd"]), "--stop-cmd", str(sect.get("stop_cmd") or ""),
+                     "--start-wait", str(sect.get("start_wait", 45))]
+        if a.engine_check:
+            argv += ["--engine-check"]
         if out:
             argv += ["--out", out]
         run(m, argv)

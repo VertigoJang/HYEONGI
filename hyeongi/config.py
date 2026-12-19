@@ -92,6 +92,9 @@ DEFAULTS = {
                "timeout": 300, "num_ctx": 4096, "keep_alive": "5m", "retries": 1,
                # if the main model fails or runs mostly on the CPU, fall back to this lighter one
                "model": "qwen2.5:7b", "fallback_model": "qwen2.5:3b",
+               # Ollama only while a review needs it: run before / after the model is asked
+               # (empty = Ollama is expected to be running). See triage.Engine.
+               "start_cmd": "", "stop_cmd": "", "start_wait": 45,
                "out": "/var/lib/hyeongi/triage/report.txt"},
     # flow logging for ML training data: every finished flow's features go to
     # CSV (a few hundred bytes per flow, versus megabytes of raw packets).

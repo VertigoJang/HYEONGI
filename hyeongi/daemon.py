@@ -264,7 +264,11 @@ def main():
                     cmd += ["--config", a.config]
                 r = subprocess.run(cmd, capture_output=True, text=True,
                                    cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-                tail = (r.stdout + r.stderr).strip().splitlines()[-1:] or [""]
+                lines = (r.stdout + r.stderr).strip().splitlines()
+                tail = lines[-1:] or [""]
+                for line in lines[:-1]:           # when the model was asked, started, stopped: on record
+                    if " llm: " in line or "Ollama" in line:
+                        log.info(f"triage {line.strip()[:300]}")
                 log.info(f"triage exit {r.returncode}: {tail[0]}")
                 if not due():
                     continue

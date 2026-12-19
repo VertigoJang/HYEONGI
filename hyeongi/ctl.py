@@ -12,6 +12,7 @@ the caller reaches a shell.
   hyeongi ctl enforce on|off        turn blocking on/off (config enforce:), restart
   hyeongi ctl pause [reason] | resume
   hyeongi ctl triage                run the LLM review now
+  hyeongi ctl triage check          only try starting and stopping Ollama (triage.start_cmd / stop_cmd)
   hyeongi ctl trust-here            trust THIS network's gateway: enforce here, observe elsewhere
   hyeongi ctl untrust-here          remove this network from the trusted list
   hyeongi ctl practice start [--target IP] [memo]   stop everything for attack practice
@@ -293,7 +294,7 @@ def main(argv=None):
         return collect.main([cmd] + [re.sub(r"[^\w .:-]", "", a)[:60] for a in args])
     elif cmd == "triage":
         from hyeongi import service
-        sys.argv = ["hyeongi.service", "triage"]
+        sys.argv = ["hyeongi.service", "triage"] + (["--engine-check"] if args[:1] == ["check"] else [])
         return service.main() or 0
     elif cmd in ("trust-here", "untrust-here"):
         from hyeongi.netinfo import default_gateway_mac

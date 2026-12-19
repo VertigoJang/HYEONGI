@@ -12,7 +12,7 @@ suggestion is left to a person.
   python3 -m hyeongi.triage --lang Korean --out report.md --skip 192.168.0.1
   python3 -m hyeongi.triage --print-prompt
 """
-import argparse, collections, datetime, json, os, re, time, urllib.request
+import argparse, collections, datetime, json, os, re, shlex, subprocess, time, urllib.request
 from hyeongi.alerts import REVIEW_RULES, Ignore, alert_time, iter_back, rotated, tail_alerts
 from hyeongi.policy import should_skip
 from hyeongi.netinfo import local_context
@@ -358,6 +358,65 @@ def parse_review(text, flagged):
             "verdicts": verdicts, "actions": actions}
 
 
+def reachable(host, timeout=3):
+    """Does Ollama answer at `host`?"""
+    try:
+        with urllib.request.urlopen(host.rstrip("/") + "/api/tags", timeout=timeout):
+            return True
+    except Exception:
+        return False
+
+
+def run_hook(cmd, timeout=60):
+    """Run one of the two engine commands (no shell). Returns (exit code, its output)."""
+    try:
+        r = subprocess.run(shlex.split(cmd), capture_output=True, text=True, timeout=timeout)
+        return r.returncode, (r.stdout + r.stderr).strip()
+    except (OSError, ValueError, subprocess.TimeoutExpired) as e:
+        return 127, str(e)
+
+
+class Engine:
+    """Ollama only while a review needs it (config triage.start_cmd / stop_cmd).
+
+    Where Ollama is not left running, `start_cmd` is run before the model is asked
+    and `stop_cmd` after, whatever the review's outcome. Both are always run, also
+    when Ollama already answers: another program may have started it and may stop it
+    in the middle of this review. So the two commands must be safe to pair like that
+    next to other users of the same Ollama: start and stop something of HYEONGI's own
+    that the Ollama service is needed by (docs/services.md), not the service itself.
+    With no start_cmd nothing is run: Ollama is expected to be there, as before."""
+
+    def __init__(self, host, start_cmd="", stop_cmd="", wait=45, run=None, up=None, sleep=time.sleep):
+        self.host, self.start_cmd, self.stop_cmd, self.wait = host, start_cmd, stop_cmd, wait
+        self.run, self.up, self.sleep, self.entered = run or run_hook, up or reachable, sleep, False
+
+    def __enter__(self):
+        if not self.start_cmd:
+            return self
+        self.entered = True               # from here on stop_cmd is owed, also if the start fails
+        rc, out = self.run(self.start_cmd)
+        if rc:
+            self.__exit__(None, None, None)
+            raise RuntimeError(f"start command failed (exit {rc}): {out[-200:]}")
+        waited = 0
+        while not self.up(self.host):
+            if waited >= self.wait:
+                self.__exit__(None, None, None)
+                raise RuntimeError(f"Ollama did not answer within {self.wait} s of the start command")
+            self.sleep(1); waited += 1
+        print(f"[*] llm: started for this review ({waited} s)")
+        return self
+
+    def __exit__(self, *exc):
+        if self.entered and self.stop_cmd:
+            self.entered = False
+            rc, out = self.run(self.stop_cmd)
+            print("[*] llm: stopped after the review" if rc == 0
+                  else f"[!] llm: stop command failed (exit {rc}): {out[-200:]}")
+        return False
+
+
 def _post(host, path, body, timeout):
     req = urllib.request.Request(host.rstrip("/") + path, data=json.dumps(body).encode(),
                                  headers={"Content-Type": "application/json"})
@@ -623,6 +682,26 @@ def settle(paths, ignore, quiet=20, max_wait=90, log=print, sleep=time.sleep, no
     return waited
 
 
+def engine_check(a, run=None, up=None):
+    """`--engine-check`: the start command, whether Ollama answers and holds the
+    model, the stop command. Asks the model nothing. 0 = a review could run now."""
+    print(f"[*] start_cmd: {a.start_cmd or '(none: Ollama is expected to be running)'}")
+    print(f"[*] stop_cmd:  {a.stop_cmd or '(none)'}")
+    try:
+        with Engine(a.host, a.start_cmd, a.stop_cmd, a.start_wait, run=run, up=up) as e:
+            if not e.up(a.host):
+                print(f"[x] Ollama does not answer at {a.host}")
+                return 1
+            have = [m.get("name") for m in _post_get(a.host, "/api/tags").get("models", [])]
+            ok = a.model in have
+            print(f"[{'+' if ok else 'x'}] Ollama answers at {a.host}; model {a.model}: "
+                  + ("present" if ok else f"missing (has: {', '.join(map(str, have)) or 'none'})"))
+            return 0 if ok else 1
+    except Exception as e:
+        print(f"[x] {e}")
+        return 1
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--alert-file", action="append", default=None,
@@ -644,6 +723,13 @@ def main(argv=None):
     ap.add_argument("--retries", type=int, default=1, help="retries after a refused connection or a 5xx")
     ap.add_argument("--fallback-model", default="",
                     help="lighter model to use if the main one fails or runs mostly on the CPU")
+    ap.add_argument("--start-cmd", default="",
+                    help="command run before the model is asked (config triage.start_cmd); see Engine")
+    ap.add_argument("--stop-cmd", default="", help="command run after it (config triage.stop_cmd)")
+    ap.add_argument("--start-wait", type=int, default=45,
+                    help="seconds to wait for Ollama to answer after --start-cmd")
+    ap.add_argument("--engine-check", action="store_true",
+                    help="only run --start-cmd, say whether Ollama answers and has the model, run --stop-cmd")
     ap.add_argument("--out", default=None, help="write report to file (else stdout)")
     ap.add_argument("--print-prompt", action="store_true", help="just print the prompt and exit")
     ap.add_argument("--backend", choices=["nft", "xdp", "winfw"], default="nft",
@@ -672,6 +758,8 @@ def main(argv=None):
     ap.add_argument("--include-practice", action="store_true",
                     help="also review the alerts raised during practice mode (left out by default)")
     a = ap.parse_args(argv)
+    if a.engine_check:
+        return engine_check(a)
 
     skip = [s.strip() for s in a.skip.split(",") if s.strip()]
     from hyeongi.alerts import ENCRYPTED_PORTS, PAYLOAD_PREFIXES
@@ -718,21 +806,23 @@ def main(argv=None):
         print(f"[*] {left['n']} alerts raised during practice mode left out (--include-practice reviews them)")
     llm_raw, llm_err, review, st = "", "", None, {}
     if review_ips:
+        print(f"[*] llm: asking {a.model} about {len(review_ips[:LLM_LIMIT])} IPs")
         try:
-            llm_raw = ask_with_fallback(a.host, a.model, prompt, a.timeout, a.num_ctx,
-                                        a.keep_alive, a.retries, a.fallback_model or None, st)
-            review = parse_review(llm_raw, review_ips)
-            if wrong_script(review, a.lang):
-                st2 = {}
-                raw2 = ask_with_fallback(a.host, st.get("model", a.model), prompt + LANG_RETRY[a.lang],
-                                         a.timeout, a.num_ctx, a.keep_alive, a.retries, None, st2)
-                r2 = parse_review(raw2, review_ips)
-                if r2 and not wrong_script(r2, a.lang):
-                    llm_raw, review = raw2, r2
-                    st2.update({k: st[k] for k in ("fallback_from", "fallback_reason") if k in st})
-                    st = dict(st2, model=st.get("model", a.model), lang_retry=True)
-                else:
-                    st["lang_mixed"] = True
+            with Engine(a.host, a.start_cmd, a.stop_cmd, a.start_wait):
+                llm_raw = ask_with_fallback(a.host, a.model, prompt, a.timeout, a.num_ctx,
+                                            a.keep_alive, a.retries, a.fallback_model or None, st)
+                review = parse_review(llm_raw, review_ips)
+                if wrong_script(review, a.lang):
+                    st2 = {}
+                    raw2 = ask_with_fallback(a.host, st.get("model", a.model), prompt + LANG_RETRY[a.lang],
+                                             a.timeout, a.num_ctx, a.keep_alive, a.retries, None, st2)
+                    r2 = parse_review(raw2, review_ips)
+                    if r2 and not wrong_script(r2, a.lang):
+                        llm_raw, review = raw2, r2
+                        st2.update({k: st[k] for k in ("fallback_from", "fallback_reason") if k in st})
+                        st = dict(st2, model=st.get("model", a.model), lang_retry=True)
+                    else:
+                        st["lang_mixed"] = True
         except Exception as e:  # Ollama down, model missing, timeout...
             llm_err = f"{a.host}: {e} (check: curl {a.host}/api/tags)"
             print(f"[!] Ollama request failed: {llm_err}")
