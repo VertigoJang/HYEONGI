@@ -3,6 +3,11 @@
 ## 3.0.0 (in testing)
 
 **The project is called Pyraspis**
+- rc76: three places still said HYEONGI where people read the name: the heading of the
+  review report (Korean and English) and two lines of the terminal menu (`start / stop`,
+  `practice start|end`). They say Pyraspis now. A report written before this keeps its
+  old heading until the next review. The messages the commands print are as they were.
+  - Tests: 1 more (265).
 - rc75: the name people see is Pyraspis, from the Greek pyr (fire) and aspis (the round
   shield of the phalanx): a shield against fire, a firewall. The icon of rc73 shows it.
   - Changed: the app's window title, heading and dialogs; the terminal banner and its

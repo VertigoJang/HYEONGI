@@ -536,7 +536,7 @@ def stats_line(st, lang):
 # ----------------------------------------------------------------- report ----
 TEXT = {
     "Korean": {
-        "title": "# HYEONGI 검토 보고서",
+        "title": "# Pyraspis 검토 보고서",
         "mode_on": "차단 켜짐", "mode_off": "기록만 함, enforce: false",
         "summary": "경보 {n}건, 차단 대상 IP {f}개 ({mode})",
         "practice": "실습 모드 구간의 경보 {k}건은 이 검토에서 뺐습니다. 경보 파일에는 그대로 있습니다.",
@@ -564,7 +564,7 @@ TEXT = {
         "roles": {"DNS server": "DNS 서버", "default gateway": "게이트웨이", "this host": "이 컴퓨터"},
     },
     "English": {
-        "title": "# HYEONGI triage report",
+        "title": "# Pyraspis triage report",
         "mode_on": "enforcing", "mode_off": "log only, enforce: false",
         "summary": "{n} alerts, {f} flagged IPs ({mode})",
         "practice": "{k} alerts raised during practice mode were left out of this review. They are still in the alert file.",

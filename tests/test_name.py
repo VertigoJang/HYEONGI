@@ -31,6 +31,15 @@ def test_pyraspis_is_the_same_command_as_hyeongi():
     assert out[0].returncode == 0 and out[0].stdout == out[1].stdout and "pyraspis <command>" in out[0].stdout
 
 
+def test_the_report_heading_and_the_menu_say_pyraspis():
+    from hyeongi import triage
+    assert [triage.TEXT[k]["title"] for k in ("Korean", "English")] == ["# Pyraspis 검토 보고서", "# Pyraspis triage report"]
+    menu = subprocess.run(["bash", os.path.join(ROOT, "bin", "hyeongi"), "help"], capture_output=True, text=True,
+                          env=dict(os.environ, NO_COLOR="1")).stdout
+    assert "turn every Pyraspis service on / off" in menu and "stop Pyraspis fully for practice" in menu
+    assert menu.count("HYEONGI") == 1
+
+
 def test_what_runs_keeps_the_old_name():
     assert os.path.exists(os.path.join(ROOT, "packaging", "hyeongid.service"))
     assert os.path.isdir(os.path.join(ROOT, "hyeongi")) and not os.path.exists(os.path.join(ROOT, "pyraspis"))

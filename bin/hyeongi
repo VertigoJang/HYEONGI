@@ -69,7 +69,7 @@ menu() {
     ${CYAN}tune${RST}              fit the LLM model + flow-log size to this machine ${DIM}(--apply: root)${RST}
 
   ${BOLD}SERVICES${RST}  (systemd; settings in /etc/hyeongi/hyeongi.yaml)
-    ${CYAN}start${RST} / ${CYAN}stop${RST}       turn every HYEONGI service on / off ${DIM}(root)${RST}
+    ${CYAN}start${RST} / ${CYAN}stop${RST}       turn every Pyraspis service on / off ${DIM}(root)${RST}
     ${CYAN}net${RST}               current network + whether it enforces
     ${CYAN}trust-here${RST}        enforce on THIS network, observe elsewhere ${DIM}(root)${RST}
     ${CYAN}name-here${RST} NAME    name THIS network in the training data   ${DIM}(root)${RST}
@@ -79,7 +79,7 @@ menu() {
     ${CYAN}logs${RST}              follow hyeongid and IDS logs (Ctrl+C to quit)
     ${CYAN}report${RST}            run LLM triage now and show the report ${DIM}(root)${RST}
     ${CYAN}pause${RST} / ${CYAN}resume${RST}    stop / restart training-data collection ${DIM}(attack practice; root)${RST}
-    ${CYAN}practice${RST} start|end  stop HYEONGI fully for practice, then restart + check ${DIM}(root)${RST}
+    ${CYAN}practice${RST} start|end  stop Pyraspis fully for practice, then restart + check ${DIM}(root)${RST}
     ${CYAN}practice${RST} record NAME -i IFACE | record stop | records
                       record a practice as attack data ${DIM}(root; records: no root)${RST}
     ${CYAN}stats${RST}             collection and detection summary
