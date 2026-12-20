@@ -4,7 +4,8 @@
 # Captures headers only (no payload) in 25 MB files in /var/lib/hyeongi, for
 # make_dataset to label later. Each start (boot) gets its own file names, so
 # earlier captures are kept; the oldest files are removed to stay near 4 GB
-# (HYEONGI_CAPTURE_GB=8 sudo -E bash ... for more).
+# (HYEONGI_CAPTURE_GB=8 sudo -E bash ... for more). One run may fill half of
+# that, the runs before it the other half.
 #
 #   sudo bash packaging/install-capture.sh [iface]
 #   sudo bash packaging/install-capture.sh --uninstall
@@ -77,8 +78,10 @@ mkdir -p "$DATA"
 apparmor_allow_tcpdump "$DATA"
 
 MAXFILES=$(( ${HYEONGI_CAPTURE_GB:-4} * 40 ))     # 25 MB files; default 4 GB in total
+RING=$(( MAXFILES / 2 ))                          # this run's ring: half of the cap
+KEEPOLD=$(( RING + 1 ))                           # earlier runs: the other half (tail -n +N)
 sed -e "s|__TCPDUMP__|$TCPDUMP|g" -e "s|__IFACE__|$IFACE|g" -e "s|__CAPUSER__|$CAPUSER|g" \
-    -e "s|__MAXFILES__|$MAXFILES|g" \
+    -e "s|__MAXFILES__|$MAXFILES|g" -e "s|__RING__|$RING|g" -e "s|__KEEPOLD__|$KEEPOLD|g" \
     "$HERE/hyeongi-capture.service" > "$UNIT"
 if [[ -n "$RESTORECON" ]]; then
   sed -i "s|__RESTORECON__|$RESTORECON|" "$UNIT"
@@ -100,7 +103,7 @@ else
   echo "NOT running — see:  sudo journalctl -eu hyeongi-capture --no-pager | tail"
 fi
 echo "  interface : $IFACE   (headers only, snaplen 128B — no payload saved; runs as $CAPUSER)"
-echo "  files     : $DATA/benign-<start time>.pcapNN  (25 MB each, up to $((MAXFILES / 40)) GB, oldest removed)"
+echo "  files     : $DATA/benign-<start time>.pcapNN  (25 MB each, up to $((MAXFILES / 40)) GB in all, half of it for one run; oldest removed)"
 echo
 echo "check it:   systemctl status hyeongi-capture"
 echo "pause it:   sudo hyeongi pause      # before attack practice! stays off across reboots"

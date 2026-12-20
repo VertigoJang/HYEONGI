@@ -69,6 +69,7 @@ capture:                  # flow features for ML training data, as CSV (no paylo
                           # 0 = never delete (a host that only collects)
   min_free_mb: 2048       # under this much free disk, no rows are written until there is
                           # room again; old logs are not deleted for it
+  # headers_keep_days: 14 # header captures (hyeongi-capture) older than this are removed; 0 or unset = keep
 
 triage:                   # "Inspection": read-only LLM review of flagged IPs (local Ollama); never blocks or unblocks
   enabled: true

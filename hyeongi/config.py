@@ -104,7 +104,10 @@ DEFAULTS = {
     # (logged, and listed in <dir>/pruned.log); keep: 0 deletes none. Under
     # min_free_mb free on the disk, no rows are written until there is room again.
     "capture": {"enabled": "auto", "dir": "/var/lib/hyeongi/flows",
-                "rows_per_file": 50000, "keep": 100, "min_free_mb": 2048},
+                "rows_per_file": 50000, "keep": 100, "min_free_mb": 2048,
+                # header captures (hyeongi-capture) last written more than this many days
+                # ago are removed by hyeongid; 0 keeps them all. See headers.prune.
+                "headers_keep_days": 0},
     "daemon": {"expiry_interval": 60, "triage_interval": 3600},
     # `hyeongi quality`: the daily count of what the flow log holds. generator_ports are
     # the ports a benign traffic generator talks to on this host ("tcp/8080" style), so

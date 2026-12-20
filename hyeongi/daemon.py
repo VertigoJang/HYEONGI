@@ -213,7 +213,9 @@ def main():
     # ---- expiry ---------------------------------------------------------------
     def expiry():
         from hyeongi.alerts import prune_rotated
+        from hyeongi import headers
         xdp_err = None
+        headers_at = 0
         while not stop.wait(c["daemon"]["expiry_interval"]):
             n = enforcer.reconcile()
             if n:
@@ -238,6 +240,10 @@ def main():
                 if path:
                     for gone in prune_rotated(path, keep):
                         log.info(f"removed old alert file {gone}")
+            if time.time() - headers_at >= 600:     # header captures past capture.headers_keep_days
+                headers_at = time.time()
+                for gone in headers.prune(c["capture"].get("headers_keep_days", 0)):
+                    log.info(f"removed old header capture {gone}")
     workers.append(supervised("expiry", expiry, stop, log))
 
     # ---- triage (separate process: a hung or crashing LLM call can't hurt us) --

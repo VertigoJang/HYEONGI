@@ -2,6 +2,17 @@
 
 ## 3.0.0 (in testing)
 
+**How long the header captures stay**
+- rc77: a host that collects for weeks kept only the last 1 GB of packet headers of one
+  run (a fixed ring of 40 files), however large the cap, and kept files of earlier runs
+  for ever.
+  - One run's ring is now half of the cap (`HYEONGI_CAPTURE_GB`, default 4), the files
+    of earlier runs are cut to the other half before a start: the cap holds without
+    the daemon. Takes effect when `install-capture.sh` is run again.
+  - Config `capture.headers_keep_days` (default 0 = keep): hyeongid removes header
+    captures last written longer ago than that, every ten minutes, never the newest.
+  - Tests: 4 more (269).
+
 **The project is called Pyraspis**
 - rc76: three places still said HYEONGI where people read the name: the heading of the
   review report (Korean and English) and two lines of the terminal menu (`start / stop`,
