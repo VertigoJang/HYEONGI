@@ -2,6 +2,23 @@
 
 ## 3.0.0 (in testing)
 
+**What a day of collection holds**
+- rc74: `hyeongi quality` counts, day by day, what the flow log holds, so that "is the
+  collection of normal traffic getting better?" has numbers for an answer.
+  - Per day: rows; connections that came in and began in the record (what training
+    uses), split into those to a traffic generator's ports, to SSH and the rest; how
+    many hosts they came from, how many protocol/port pairs they went to, in how many
+    hours of the day; the longest stretch with no row at all; rows inside a practice
+    window or an attack recording (0 is clean); the points on which the day is thin.
+  - `python3 -m hyeongi.quality --write --yesterday` is what a nightly timer runs; it
+    saves `<data>/quality/DAY.json`. Counts and port numbers only, never an address.
+  - Config `quality.generator_ports` ("tcp/8080" style) and `quality.thin`.
+  - Why: on the mini PC, 1.5 % of the rows are inbound (885 beginnings in three days,
+    from 3 hosts, to 5 kinds of port), nearly all of them made by the laptop's traffic
+    generator and only while the laptop is on. Whatever is added to widen that needs a
+    number to be judged by.
+  - Tests: 10 more (260; 250 passed, 10 skipped where PySide6 is not installed).
+
 **New icon**
 - rc73: the icon is three hoplites behind their shields (a phalanx), the middle shield
   carrying an H with circuit pads; it replaces the shield with the red H.

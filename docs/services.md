@@ -143,6 +143,26 @@ sudo bash packaging/install-xdp.sh --revert             # nftables로 되돌리�
 `enforce:`는 집행 방식과 별개입니다. `enforce: false`이면 어느 쪽 차단 목록에도 아무것도
 쓰지 않습니다.
 
+## 수집 품질 보고 (`hyeongi quality`)
+
+흐름 기록은 학습 자료의 정상 쪽 절반입니다. 공격은 이 컴퓨터로 **들어오는** 접속이므로, 정상 쪽에도
+들어오는 접속이 충분하고 다양해야 합니다. `sudo hyeongi quality`는 하루 단위로 기록에 무엇이 들어
+있는지 셉니다. 주소는 출력하지 않고 개수와 포트 번호만 냅니다.
+
+| 항목 | 뜻 |
+|---|---|
+| in-starts | 이 컴퓨터로 들어온 접속 중 기록에서 시작된 것 (학습에 쓰는 것) |
+| gen / ssh / other | 트래픽 생성기의 포트로 온 것 / SSH로 온 것(만든 것과 진짜를 구별할 수 없음) / 그 밖 |
+| sources, kinds | 몇 곳에서 왔는지, 프로토콜·포트 조합이 몇 가지인지 |
+| hours | 들어온 접속이 한 건이라도 있었던 시간 수 (24 중) |
+| gap | 줄이 하나도 없던 가장 긴 구간(분). 수집이나 네트워크가 멈춘 시간 |
+| practice, recording | 실습 모드 구간이나 공격 녹화 구간 안의 줄 수. 0이어야 깨끗함 |
+| thin | 기준(`quality.THIN`, 설정 `quality.thin`)에 못 미친 항목 |
+
+생성기가 쓰는 포트는 설정 `quality.generator_ports`에 적습니다(`tcp/8080` 형식). 매일 밤 저장하려면
+타이머로 `python3 -m hyeongi.quality --write --yesterday`를 돌립니다. 결과는
+`/var/lib/hyeongi/quality/날짜.json`에 남고, 끝난 날은 그 파일에서 다시 읽습니다.
+
 ## LLM 검토와 Ollama
 
 LLM 검토는 한 시간마다 돌지만, 판단할 주소가 하나도 없으면 모델을 부르지 않고 보고서만 씁니다.

@@ -106,6 +106,10 @@ DEFAULTS = {
     "capture": {"enabled": "auto", "dir": "/var/lib/hyeongi/flows",
                 "rows_per_file": 50000, "keep": 100, "min_free_mb": 2048},
     "daemon": {"expiry_interval": 60, "triage_interval": 3600},
+    # `hyeongi quality`: the daily count of what the flow log holds. generator_ports are
+    # the ports a benign traffic generator talks to on this host ("tcp/8080" style), so
+    # that made traffic is counted apart; thin overrides the marks in quality.THIN.
+    "quality": {"generator_ports": [], "thin": {}},
 }
 
 if WINDOWS:   # same structure, Windows locations and enforcement

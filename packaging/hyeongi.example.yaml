@@ -92,6 +92,11 @@ triage:                   # "Inspection": read-only LLM review of flagged IPs (l
   lang: Korean
   out: /var/lib/hyeongi/triage/report.txt
 
+# `hyeongi quality`: a daily count of what the flow log holds (docs/services.md).
+# quality:
+#   generator_ports: [tcp/8080, tcp/8443, udp/8053]   # ports a benign traffic generator talks to here
+#   thin: {inbound_starts: 300, hours: 8, sources: 2, kinds: 4}   # below these a day is marked thin
+
 daemon:                   # hyeongid timers
   expiry_interval: 60     # seconds between expiry checks
   triage_interval: 3600   # seconds between LLM reports

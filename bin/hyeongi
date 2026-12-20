@@ -75,6 +75,7 @@ menu() {
     ${CYAN}name-here${RST} NAME    name THIS network in the training data   ${DIM}(root)${RST}
     ${CYAN}services${RST}          status of hyeongid and the other units
     ${CYAN}config${RST}            print the effective config
+    ${CYAN}quality${RST}           what each day of the flow log holds ${DIM}(root)${RST}
     ${CYAN}logs${RST}              follow hyeongid and IDS logs (Ctrl+C to quit)
     ${CYAN}report${RST}            run LLM triage now and show the report ${DIM}(root)${RST}
     ${CYAN}pause${RST} / ${CYAN}resume${RST}    stop / restart training-data collection ${DIM}(attack practice; root)${RST}
@@ -121,6 +122,7 @@ case "$cmd" in
     python3 -m hyeongi.ctl net 2>/dev/null | sed 's/^/  /'
     ;;
   config)                   exec python3 -m hyeongi.service show "$@" ;;
+  quality)                  exec python3 -m hyeongi.quality "$@" ;;
   logs)
     ids="$(python3 -m hyeongi.status --ids-unit 2>/dev/null || true)"     # hyeongi-ids, suricata or nothing
     exec journalctl -fu hyeongid ${ids:+-u "$ids"} ;;
