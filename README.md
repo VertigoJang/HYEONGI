@@ -176,6 +176,10 @@ powershell -ExecutionPolicy Bypass -File packaging\windows\install.ps1
 
 ![Pyraspis 앱](docs/figures/app-status.png)
 
+![Pyraspis 앱: 차단 · 경보](docs/figures/app-alerts.png)
+
+![Pyraspis 앱: 검토 보고서](docs/figures/app-report.png)
+
 - 상태: 차단 모드, 학습 데이터 수집량, 오늘 경보·차단 수, 서비스 상태
 - 차단 · 경보: 차단했거나 차단할 뻔한 IP와 최근 경보. 선택한 IP를 차단 해제하거나 예외에 추가.
   행을 고르면 오른쪽에 그 행의 전체 내용이 열립니다. 표가 갱신되어 행이 밀려도 선택은 고른 IP를
