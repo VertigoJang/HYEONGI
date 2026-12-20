@@ -14,6 +14,18 @@ def test_the_svg_is_a_square_drawing_qt_can_scale():
     assert (x, y) == (0, 0) and w == h > 0
 
 
+def test_the_colours_are_a_hoplites_and_the_eyes_stay_cyan():
+    svg = open(os.path.join(ASSETS, "hyeongi.svg"), encoding="utf-8").read()
+    heads, shields = svg.split("<g ")[1:4], svg.split("<g ")[4:7]
+    for g in heads:
+        assert g.count('fill="#A8232B"') == 1 and g.count('fill="#B88A3C"') == 1       # crimson crest, bronze helmet
+        assert g.count('<ellipse cx="5.2" cy="0.55" rx="1.1" ry="0.7" fill="#22D3EE"') == 1   # the eye
+    for g in shields:
+        assert 'fill="#B88A3C"' in g and 'fill="#C79A4A"' in g and "#22D3EE" not in g    # bronze face and rim
+    assert svg.count("#22D3EE") == 3 and shields[1].count('stroke="#9E1F26"') == 5       # the H and its four pads
+    assert "#FFFFFF" not in svg and "#F6DE9C" not in svg                                 # matte: no highlights
+
+
 def test_the_ico_holds_every_size_as_a_png(tmp_path):
     pytest.importorskip("PySide6")
     import importlib.util

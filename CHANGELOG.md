@@ -2,6 +2,18 @@
 
 ## 3.0.0 (in testing)
 
+**The icon in a hoplite's colours**
+- rc78: the drawing of rc73 is unchanged; its colours are now those the sources give.
+  Helmets and shields are bronze, drawn matte with no highlights (Alcaeus fr. 140 Voigt: a house gleaming with
+  bronze helmets; Xenophon, Constitution of the Lacedaemonians 11.3: the bronze shield),
+  the horsehair crests are crimson (Iliad 15.535-538: a crest bright with new crimson dye;
+  Alcaeus has white ones, the other colour the texts give). The H is crimson by
+  convention only: no text gives the colour of a shield's letter. The eyes stay cyan.
+  - `assets/hyeongi-256.png` and `assets/hyeongi.ico` are rendered again from the SVG.
+  - After updating: `bash packaging/install-desktop.sh` again to refresh the icon in the
+    application menu.
+  - Tests: 1 more (270).
+
 **How long the header captures stay**
 - rc77: a host that collects for weeks kept only the last 1 GB of packet headers of one
   run (a fixed ring of 40 files), however large the cap, and kept files of earlier runs
