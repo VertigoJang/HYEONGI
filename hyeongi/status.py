@@ -118,7 +118,7 @@ def service_states():
 
 EXTERNAL_IDS = "suricata"
 # shown next to a service that is not HYEONGI's own
-SERVICE_NOTE_KO = {EXTERNAL_IDS: "IDS · HYEONGI가 설치한 서비스가 아니라 실습 모드와 전체 중단에도 계속 실행"}
+SERVICE_NOTE_KO = {EXTERNAL_IDS: "IDS · Pyraspis가 설치한 서비스가 아니라 실습 모드와 전체 중단에도 계속 실행"}
 
 
 def _systemctl(*args):

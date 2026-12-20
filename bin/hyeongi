@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# hyeongi — AI firewall front-end (detection → blocklist → kernel enforcement)
+# hyeongi — front-end of Pyraspis (called HYEONGI until 3.0.0rc74), an AI firewall (detection → blocklist → kernel enforcement)
 #
 # Prints the HYEONGI banner, then either shows the menu (no args) or
 # dispatches a subcommand to the underlying hyeongi/benchmark modules.
@@ -26,20 +26,20 @@ VERSION="$(sed -n 's/^__version__ *= *"\(.*\)"/\1/p' hyeongi/__init__.py 2>/dev/
 
 banner() {
   printf '%s\n' ""
-  printf ' %s%s%s\n' "$WHITE" '██╗  ██╗██╗   ██╗███████╗ ██████╗ ███╗   ██╗ ██████╗ ██╗' "$RST"
-  printf ' %s%s%s\n' "$WHITE" '██║  ██║╚██╗ ██╔╝██╔════╝██╔═══██╗████╗  ██║██╔════╝ ██║' "$RST"
-  printf ' %s%s%s\n' "$WHITE" '███████║ ╚████╔╝ █████╗  ██║   ██║██╔██╗ ██║██║  ███╗██║' "$RST"
-  printf ' %s%s%s\n' "$WHITE" '██╔══██║  ╚██╔╝  ██╔══╝  ██║   ██║██║╚██╗██║██║   ██║██║' "$RST"
-  printf ' %s%s%s\n' "$WHITE" '██║  ██║   ██║   ███████╗╚██████╔╝██║ ╚████║╚██████╔╝██║' "$RST"
-  printf ' %s%s%s\n' "$WHITE" '╚═╝  ╚═╝   ╚═╝   ╚══════╝ ╚═════╝ ╚═╝  ╚═══╝ ╚═════╝ ╚═╝' "$RST"
-  printf ' %s%s%s\n' "$RED" 'Host-based, Your-network-gated Enforcement' "$RST"
-  printf ' %s%s%s\n' "$RED" 'with On-device Network Guard & Inspection' "$RST"
+  printf ' %s%s%s\n' "$WHITE" '██████╗ ██╗   ██╗██████╗  █████╗ ███████╗██████╗ ██╗███████╗' "$RST"
+  printf ' %s%s%s\n' "$WHITE" '██╔══██╗╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██╔══██╗██║██╔════╝' "$RST"
+  printf ' %s%s%s\n' "$WHITE" '██████╔╝ ╚████╔╝ ██████╔╝███████║███████╗██████╔╝██║███████╗' "$RST"
+  printf ' %s%s%s\n' "$WHITE" '██╔═══╝   ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔═══╝ ██║╚════██║' "$RST"
+  printf ' %s%s%s\n' "$WHITE" '██║        ██║   ██║  ██║██║  ██║███████║██║     ██║███████║' "$RST"
+  printf ' %s%s%s\n' "$WHITE" '╚═╝        ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═╝╚══════╝╚═╝     ╚═╝╚══════╝' "$RST"
+  printf ' %s%s%s\n' "$RED" 'AI Firewall for Your Host: Detect, Block, Review' "$RST"
+  printf ' %s%s%s\n' "$GREY" 'called HYEONGI until 3.0.0rc74; the hyeongi command, services and paths keep that name' "$RST"
   printf '\n'
-  # version on the left, author + GitHub link right-aligned to the logo width (57 columns)
+  # version on the left, author + GitHub link right-aligned to the logo width (60 columns)
   local left="   v$VERSION" right_txt="by VertigoJang · github.com/VertigoJang"
   local url="https://github.com/VertigoJang" link="github.com/VertigoJang"
   if [[ -t 1 ]]; then link=$'\e]8;;'"$url"$'\e\\'"github.com/VertigoJang"$'\e]8;;\e\\'; fi
-  local pad=$(( 57 - ${#left} - ${#right_txt} )); (( pad < 2 )) && pad=2
+  local pad=$(( 60 - ${#left} - ${#right_txt} )); (( pad < 2 )) && pad=2
   printf '%s%s%s%*s%sby VertigoJang · %s%s\n\n' "$GREY" "$left" "$RST" "$pad" "" "$DIM" "$link" "$RST"
 }
 
@@ -47,7 +47,7 @@ menu() {
   banner
   cat <<EOF
   ${BOLD}USAGE${RST}
-    ${CYAN}hyeongi${RST} <command> [options]
+    ${CYAN}pyraspis${RST} <command> [options]        ${DIM}(hyeongi <command> works the same)${RST}
 
   ${BOLD}ENFORCEMENT${RST}  (shared kernel blocklist — nftables or XDP)
     ${CYAN}status${RST}            show the live blocklist (configured backend)

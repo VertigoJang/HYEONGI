@@ -9,6 +9,7 @@
 #   hyeongid.service              IDS bridge + ML detector + block expiry +
 #                                   hourly read-only LLM triage, one process
 #   /usr/local/bin/hyeongi        launcher  -> <repo>/bin/hyeongi
+#   /usr/local/bin/pyraspis      the same launcher under the project's name
 #   /usr/local/bin/hyeongid       daemon    -> <repo>/bin/hyeongid
 #
 # The packet capture (install-capture.sh), the Snort sensor (install-snort.sh)
@@ -32,7 +33,7 @@ if [[ "${1:-}" == "--uninstall" ]]; then
   systemctl disable --now hyeongid 2>/dev/null || true
   rm -f "$UNIT"
   systemctl daemon-reload
-  for l in hyeongi hyeongid; do
+  for l in hyeongi pyraspis hyeongid; do
     [[ -L "$BIN/$l" ]] && rm -f "$BIN/$l"
   done
   echo "hyeongid removed. Config kept at $CONF; the nft table is left as is"
@@ -69,11 +70,11 @@ else
 fi
 
 # --- commands on PATH ------------------------------------------------------------
-chmod +x "$ROOT/bin/hyeongi" "$ROOT/bin/hyeongid"
-for l in hyeongi hyeongid; do
+chmod +x "$ROOT/bin/hyeongi" "$ROOT/bin/pyraspis" "$ROOT/bin/hyeongid"
+for l in hyeongi pyraspis hyeongid; do
   ln -sfn "$ROOT/bin/$l" "$BIN/$l"
 done
-echo "[+] $BIN/hyeongi, $BIN/hyeongid -> $ROOT/bin/"
+echo "[+] $BIN/hyeongi, $BIN/pyraspis, $BIN/hyeongid -> $ROOT/bin/"
 
 # --- daemon ------------------------------------------------------------------------
 sed "s|__ROOT__|$ROOT|g" "$HERE/hyeongid.service" > "$UNIT"

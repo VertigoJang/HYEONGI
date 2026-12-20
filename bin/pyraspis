@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# pyraspis — the project's name since 3.0.0rc75. Same front-end as bin/hyeongi,
+# which stays: services, paths and scripts still call it by the old name.
+exec "$(dirname "$(readlink -f "$0")")/hyeongi" "$@"

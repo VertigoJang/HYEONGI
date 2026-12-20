@@ -1,19 +1,22 @@
-<p align="center"><img src="assets/hyeongi-256.png" width="112" alt="HYEONGI logo"></p>
+<p align="center"><img src="assets/hyeongi-256.png" width="112" alt="Pyraspis logo"></p>
 
-<h1 align="center">HYEONGI</h1>
+<h1 align="center">Pyraspis</h1>
 
-<p align="center"><img src="assets/hyeongi-banner.png" alt="HYEONGI"></p>
+<p align="center"><img src="assets/hyeongi-banner.png" alt="Pyraspis"></p>
 
 ## 소개
 
-HYEONGI는 리눅스와 윈도우용 AI 방화벽입니다. 이름은 Host-based, Your-network-gated Enforcement
-with On-device Network Guard & Inspection의 머리글자입니다. 보호할 컴퓨터에서 직접 동작하고
-(Host-based), 탐지와 차단(Guard), 로컬 LLM의 오탐 검토(Inspection)를 기본 설정에서 모두 이
-컴퓨터 안에서 합니다(On-device). 리눅스에서는 신뢰 네트워크를 지정할 수 있으며, 지정하면
-탐지기는 그 네트워크에 있을 때만 차단하고 다른 네트워크에서는 탐지만 합니다(Your-network-gated
-Enforcement).
+Pyraspis(피라스피스)는 리눅스와 윈도우용 AI 방화벽입니다. 이름은 그리스어 pyr(불)와 aspis(방패)를
+이은 말로, 불을 막는 방패, 곧 방화벽을 뜻합니다. 아스피스는 팔랑크스의 보병이 든 둥근 방패입니다. 보호할 컴퓨터에서 직접
+동작하고, 탐지와 차단, 로컬 LLM의 오탐 검토를 기본 설정에서 모두 이 컴퓨터 안에서 합니다.
+리눅스에서는 신뢰 네트워크를 지정할 수 있으며, 지정하면 탐지기는 그 네트워크에 있을 때만
+차단하고 다른 네트워크에서는 탐지만 합니다.
 
-HYEONGI는 탐지와 집행을 분리한 구조입니다.
+3.0.0rc74까지의 이름은 HYEONGI였습니다. 명령어(`hyeongi`), 서비스(`hyeongid` 등), 경로
+(`/etc/hyeongi`, `/var/lib/hyeongi`), 저장소 주소에는 그 이름이 그대로 남아 있고, `pyraspis`
+명령은 `hyeongi`와 똑같이 동작합니다.
+
+Pyraspis는 탐지와 집행을 분리한 구조입니다.
 
 - 탐지: Snort 3(또는 Suricata) 시그니처와 머신러닝 트래픽 흐름 분류기가 차단할 IP를 정합니다.
 - 집행: nftables 또는 XDP가 커널에서 해당 IP의 패킷을 버립니다. 차단 목록의 각 항목은
@@ -37,7 +40,7 @@ AI가 계획하고 실행하게 되면서, 사람이 직접 대응하는 방식�
 
 이 문제에 이이제이의 논리를 적용했습니다. 『후한서』 등우·구순 열전에는 후한 조정이
 변방 민족끼리 서로 싸우게 하자고 논의하는 대목이 있으며, 이 대목이 이이제이라는 말의
-뿌리로 꼽힙니다. HYEONGI는 이 논리를 네트워크에 옮겨, 크래킹 AI를 보안 AI로 막는 것을
+뿌리로 꼽힙니다. Pyraspis는 이 논리를 네트워크에 옮겨, 크래킹 AI를 보안 AI로 막는 것을
 목표로 합니다.
 
 탐지 계층(시그니처, 머신러닝, 검토용 LLM)은 무엇을 차단할지 판단하고, 커널 계층(nftables,
@@ -136,7 +139,7 @@ Snort 3 대신 배포판의 Suricata를 쓰려면 Suricata를 설치해 실행�
 
 `hyeongi`를 인자 없이 실행하면 배너와 명령 목록이 나옵니다.
 
-![HYEONGI 터미널](docs/figures/terminal-menu.png)
+![Pyraspis 터미널](docs/figures/terminal-menu.png)
 
 주요 명령은 다음과 같습니다.
 
@@ -145,7 +148,7 @@ Snort 3 대신 배포판의 Suricata를 쓰려면 Suricata를 설치해 실행�
 - `sudo hyeongi xdp`: XDP 집행 상태와 버린 패킷 수 확인
 - `sudo hyeongi report`: LLM 검토 보고서 즉시 생성
 
-`bash packaging/install-desktop.sh`를 실행하면 프로그램 메뉴에 HYEONGI 아이콘이 생기며,
+`bash packaging/install-desktop.sh`를 실행하면 프로그램 메뉴에 Pyraspis 아이콘이 생기며,
 아이콘을 누르면 터미널에서 실행기가 열립니다.
 
 ### 윈도우
@@ -168,10 +171,10 @@ powershell -ExecutionPolicy Bypass -File packaging\windows\install.ps1
 
 ## 데스크톱 앱
 
-설치 후 앱 메뉴의 **HYEONGI**를 누르면 창이 열립니다. 윈도우에서는 시작 메뉴의 HYEONGI를 누르고,
+설치 후 앱 메뉴의 **Pyraspis**를 누르면 창이 열립니다. 윈도우에서는 시작 메뉴의 HYEONGI를 누르고,
 관리자 권한 요청에 동의하면 됩니다.
 
-![HYEONGI 앱](docs/figures/app-status.png)
+![Pyraspis 앱](docs/figures/app-status.png)
 
 - 상태: 차단 모드, 학습 데이터 수집량, 오늘 경보·차단 수, 서비스 상태
 - 차단 · 경보: 차단했거나 차단할 뻔한 IP와 최근 경보. 선택한 IP를 차단 해제하거나 예외에 추가.
@@ -186,7 +189,7 @@ powershell -ExecutionPolicy Bypass -File packaging\windows\install.ps1
 
 ```bash
 python3 -m pip install --user PySide6-Essentials
-bash packaging/install-desktop.sh        # 앱 메뉴에 HYEONGI와 HYEONGI (terminal) 추가
+bash packaging/install-desktop.sh        # 앱 메뉴에 Pyraspis와 Pyraspis (terminal) 추가
 hyeongi stats                          # 터미널에서 같은 요약 보기
 ```
 
@@ -218,7 +221,7 @@ sudo hyeongi practice record stop
 hyeongi practice records
 ```
 
-실습 모드는 HYEONGI의 서비스만 멈춥니다. HYEONGI가 설치하지 않은 IDS(예: Suricata)는 일부러
+실습 모드는 Pyraspis의 서비스만 멈춥니다. Pyraspis가 설치하지 않은 IDS(예: Suricata)는 일부러
 그대로 둡니다. 실습 공격에 그 IDS가 낸 경보는 녹화를 평가할 때 쓰는 자료이기 때문입니다.
 대신 LLM 검토는 실습 모드 구간의 경보를 빼고 보며, 몇 건을 뺐는지 보고서에 적습니다.
 함께 보려면 `python3 -m hyeongi.triage --include-practice`로 실행합니다.
@@ -249,7 +252,7 @@ sha256과 함께 남습니다. 오탐률이나 탐지율을 인용할 때는 이
 - 모든 차단은 `block_timeout`(기본 1시간)이 지나면 자동으로 해제됩니다.
 - 머신러닝 모델의 성능은 학습 데이터에 달려 있습니다. 모델을 사용하기 전에 `eval`로
   오탐률을 확인해야 합니다.
-- 리눅스에서 HYEONGI는 별도의 nftables 테이블(`ip hyeongi`, `ip6 hyeongi`)만 사용하며 firewalld나 ufw
+- 리눅스에서 Pyraspis는 별도의 nftables 테이블(`ip hyeongi`, `ip6 hyeongi`)만 사용하며 firewalld나 ufw
   규칙을 수정하지 않습니다. 윈도우에서는 `HYEONGI` 그룹의 방화벽 규칙만 만들고 지웁니다.
 
 ## 디렉터리 구성

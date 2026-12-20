@@ -2,6 +2,19 @@
 
 ## 3.0.0 (in testing)
 
+**The project is called Pyraspis**
+- rc75: the name people see is Pyraspis, from the Greek pyr (fire) and aspis (the round
+  shield of the phalanx): a shield against fire, a firewall. The icon of rc73 shows it.
+  - Changed: the app's window title, heading and dialogs; the terminal banner and its
+    tagline ("AI Firewall for Your Host: Detect, Block, Review": the order in which it
+    works, the review being advisory); the names in the application menu; README and the
+    Linux documents; the banner picture.
+  - New: the `pyraspis` command, which is `hyeongi` under the new name.
+  - Not changed, so that collection goes on undisturbed: the `hyeongi` command, the
+    Python package, the services, the paths, the repository address, the Windows side and
+    the messages of the terminal commands. HYEONGI was the name until 3.0.0rc74.
+  - Tests: 4 more (264; 254 passed, 10 skipped where PySide6 is not installed).
+
 **What a day of collection holds**
 - rc74: `hyeongi quality` counts, day by day, what the flow log holds, so that "is the
   collection of normal traffic getting better?" has numbers for an answer.

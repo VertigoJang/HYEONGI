@@ -113,7 +113,7 @@ python3 -m pytest -q tests
 | `test_block_retry.py` | 실패한 차단을 60초 뒤에 다시 시도하는지 |
 | `test_net_status.py` | `hyeongi net`이 `enforce` 값과 감시 인터페이스를 사실대로 보여 주는지 |
 | `test_practice_demo.py` | `practice end`가 수집 서비스를 되살리는지, 실습 전부터 있던 일시정지는 풀지 않는지, 실습 모드 중 `demo on`을 거부하는지, 진행 중인 실습 녹화를 먼저 끝내는지 |
-| `test_practice_record.py` | 실습 녹화가 실습 모드에서만 되는지, HYEONGI가 보는 인터페이스를 거부하는지, 누가 누구를 공격했는지 적은 기록을 남기는지 |
+| `test_practice_record.py` | 실습 녹화가 실습 모드에서만 되는지, Pyraspis가 보는 인터페이스를 거부하는지, 누가 누구를 공격했는지 적은 기록을 남기는지 |
 | `test_start_report.py` | `hyeongi start`가 실제로 시작된 서비스만 알리는지 |
 | `test_installers.py` | 실습 모드 중에 설치 스크립트가 서비스를 켜거나 부팅 시 시작을 되살리지 않는지 |
 | `test_pkg_hints.py` | 없는 명령을 알릴 때 그 배포판에 실제로 있는 설치 명령을 안내하는지 (Arch의 Suricata는 AUR) |
@@ -129,7 +129,7 @@ python3 -m pytest -q tests
 | `test_exclude_windows.py` | `--exclude-windows`가 적어 준 시각 구간에 걸친 행을 빼고 구간마다 뺀 수를 알리는지, 맞는 행이 없는 구간을 표시하는지, 읽지 못하는 줄을 파일과 줄 번호로 알리고 아무것도 쓰지 않는지 (pandas가 없으면 건너뜀) |
 | `test_practice_alerts.py` | 실습 모드 구간(끝난 실습은 기록 파일의 시작·종료 줄, 진행 중인 실습은 지금까지)의 경보를 LLM 검토가 빼고 뺀 수를 보고서에 적는지, 구간이 없으면 예전과 같은지, 시각을 읽지 못하는 경보는 남기는지, 끝이 없는 옛 시작 줄을 구간으로 치지 않는지 |
 | `test_ids_service_row.py` | Suricata를 쓰는 기기에서 앱·`hyeongi stats`·`hyeongi services`·`hyeongi start`가 "hyeongi-ids 설치 안 됨" 대신 suricata와 그 상태를 보여 주는지, Snort를 쓰는 기기는 예전과 같은지, 둘 다 아니면 여전히 설치 안 됨으로 알리는지 |
-| `test_suricata_events.py` | Suricata가 스스로 내는 알림(sid 2200000~2299999)으로 차단하지 않는지, ET INFO·ET HUNTING 규칙은 검토만 하는지, 공격 규칙(ET SCAN, ET DOS, HYEONGI 규칙)은 그대로 차단으로 이어지는지, 범위와 접두어를 설정으로 비울 수 있는지 |
+| `test_suricata_events.py` | Suricata가 스스로 내는 알림(sid 2200000~2299999)으로 차단하지 않는지, ET INFO·ET HUNTING 규칙은 검토만 하는지, 공격 규칙(ET SCAN, ET DOS, Pyraspis 규칙)은 그대로 차단으로 이어지는지, 범위와 접두어를 설정으로 비울 수 있는지 |
 | `test_gui_selection.py` | 앱의 표가 갱신되어 행이 밀려도 선택이 고른 IP에 남는지(차단 해제가 다른 IP에 적용되지 않는지), 그 IP가 사라지면 선택이 풀리는지, 닫은 상세 창이 갱신 때 다시 열리지 않는지, 디자인을 바꿔도 로직이 쓰는 이름과 "전체 중단" 글자, danger 표시가 남아 있는지. 창을 여는 6개는 PySide6가 없으면 건너뜀 |
 | `test_triage_engine.py` | LLM 검토가 모델을 부를 때만 `triage.start_cmd`로 Ollama를 켜고 끝나면(실패해도) `stop_cmd`로 끄는지, 판단할 주소가 없으면 아무것도 켜지 않는지, 시작이 실패하거나 응답이 없으면 오류로 남기는지, 명령이 셸 없이 실행되는지, `--engine-check`가 모델에게 묻지 않는지 |
 | `test_quality.py` | `hyeongi quality`가 하루치 흐름 기록에서 들어온 접속의 시작을 포트별로 세는지(생성기 포트, SSH, 그 밖), 그날의 줄만 세는지, 들어온 접속이 있었던 시간 수와 가장 긴 공백을 맞게 내는지, 실습 구간과 공격 녹화 구간 안의 줄을 세는지, 부족한 항목을 짚는지, 출력과 저장 파일에 주소가 없는지 |
@@ -160,7 +160,7 @@ python3 -m pytest -q tests
 
 ## 경보 시험
 
-설치 직후에는 경보가 없어서 Suricata의 경보가 HYEONGI까지 오는지 확인할 수 없습니다. 아래
+설치 직후에는 경보가 없어서 Suricata의 경보가 Pyraspis까지 오는지 확인할 수 없습니다. 아래
 명령은 `uid=0(root)`라는 글자를 담은 UDP 패킷 하나를 문서 예시용 주소 `192.0.2.1`(RFC 5737,
 실제로 쓰는 곳이 없음)로 보냅니다. Suricata의 기본 규칙(ET Open) 가운데 이 글자를 찾는 규칙
 (sid 2100498)이 경보를 하나 냅니다. 바깥 사이트에 기대지 않으므로 인터넷이 없는 실습망에서도
@@ -175,11 +175,11 @@ sudo hyeongi report
 ```
 
 - 경보 수가 1 늘어나면 Suricata가 패킷을 보고 규칙을 적용하는 것입니다.
-- `hyeongid` 기록에 `[skip]`과 이 컴퓨터의 주소가 나오면 HYEONGI가 그 경보를 읽은 것입니다.
+- `hyeongid` 기록에 `[skip]`과 이 컴퓨터의 주소가 나오면 Pyraspis가 그 경보를 읽은 것입니다.
   패킷을 보낸 쪽이 이 컴퓨터 자신이라서 차단 대상에는 넣지 않고 예외로 기록합니다.
 - 보고서에는 경보 1건, 차단 대상 IP 0개로 나옵니다.
 
-이 시험은 경보가 HYEONGI까지 오는 길만 확인합니다. 차단 목록에 넣고 지우는 과정은 위의 자체
+이 시험은 경보가 Pyraspis까지 오는 길만 확인합니다. 차단 목록에 넣고 지우는 과정은 위의 자체
 시험이 확인하고, 차단 대상을 LLM이 검토하는 단계는 바깥 주소에서 온 경보가 있어야 볼 수
 있습니다.
 

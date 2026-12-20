@@ -5,8 +5,7 @@ Text-based ASCII art breaks on GitHub: characters such as ╲ ╱ ╳ ● have
 different widths in different fonts, and font glyphs leave seams between rows.
 So the art is drawn as geometry instead: every character occupies one grid
 cell; █ is a filled cell and ═ ║ ╔ ╗ ╚ ╝ are double strokes that reach the cell
-edges. The name is drawn in white; the words it stands for sit under it in the
-logo's red (Pillow's built-in font, so the result does not depend on installed fonts).
+edges. The name is drawn in white; the tagline sits under it in red (Pillow's built-in font, so the result does not depend on installed fonts).
 
   python3 assets/make_banner.py        (needs Pillow)
 """
@@ -21,16 +20,16 @@ PAD = 30 * S
 BG = (13, 17, 23)          # GitHub dark
 RED = (226, 59, 46)        # the logo's red (#e23b2e)
 WHITE = (255, 255, 255)
-TAGLINE = "Host-based, Your-network-gated Enforcement with On-device Network Guard & Inspection"
+TAGLINE = "AI Firewall for Your Host: Detect, Block, Review"
 GAP = 14 * S               # space between the name and the tagline
 
 WORD = [
-    "██╗  ██╗██╗   ██╗███████╗ ██████╗ ███╗   ██╗ ██████╗ ██╗",
-    "██║  ██║╚██╗ ██╔╝██╔════╝██╔═══██╗████╗  ██║██╔════╝ ██║",
-    "███████║ ╚████╔╝ █████╗  ██║   ██║██╔██╗ ██║██║  ███╗██║",
-    "██╔══██║  ╚██╔╝  ██╔══╝  ██║   ██║██║╚██╗██║██║   ██║██║",
-    "██║  ██║   ██║   ███████╗╚██████╔╝██║ ╚████║╚██████╔╝██║",
-    "╚═╝  ╚═╝   ╚═╝   ╚══════╝ ╚═════╝ ╚═╝  ╚═══╝ ╚═════╝ ╚═╝",
+    "██████╗ ██╗   ██╗██████╗  █████╗ ███████╗██████╗ ██╗███████╗",
+    "██╔══██╗╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██╔══██╗██║██╔════╝",
+    "██████╔╝ ╚████╔╝ ██████╔╝███████║███████╗██████╔╝██║███████╗",
+    "██╔═══╝   ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔═══╝ ██║╚════██║",
+    "██║        ██║   ██║  ██║██║  ██║███████║██║     ██║███████║",
+    "╚═╝        ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═╝╚══════╝╚═╝     ╚═╝╚══════╝",
 ]
 
 # double-line glyphs: (horizontal direction, vertical direction)

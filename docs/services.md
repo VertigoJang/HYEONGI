@@ -1,14 +1,14 @@
 # 리눅스 서비스 운영
 
-HYEONGI는 리눅스에서 systemd 서비스 몇 개로 동작합니다. 모든 서비스는 설정 파일
+Pyraspis는 리눅스에서 systemd 서비스 몇 개로 동작합니다. 모든 서비스는 설정 파일
 `/etc/hyeongi/hyeongi.yaml` 하나를 공유합니다.
 
 | 서비스 | 하는 일 | 설치 스크립트 |
 |---|---|---|
 | `hyeongid` | 데몬. IDS 경보 연동, 머신러닝 탐지(모델이 있을 때), 차단 만료, 한 시간 간격의 LLM 검토 | `install-services.sh` |
 | `hyeongi-capture` | 머신러닝 학습용 정상 트래픽 수집 (패킷 헤더만, `/var/lib/hyeongi/benign-<시작 시각>.pcapNN`, 기본 최대 4 GB) | `install-capture.sh` |
-| `hyeongi-ids` | HYEONGI가 관리하는 Snort 3 센서 (JSON 경보, 포트 스캔 탐지) | `install-snort.sh` |
-| `suricata` | HYEONGI가 설치하지 않는 배포판의 Suricata. `use-suricata.sh`로 경보 파일을 연결한 기기에서는 `hyeongi-ids` 대신 이 서비스가 앱과 `hyeongi services`·`hyeongi stats`에 표시됩니다. `hyeongi stop`과 실습 모드는 이 서비스를 멈추지 않습니다 | 배포판 패키지 |
+| `hyeongi-ids` | Pyraspis가 관리하는 Snort 3 센서 (JSON 경보, 포트 스캔 탐지) | `install-snort.sh` |
+| `suricata` | Pyraspis가 설치하지 않는 배포판의 Suricata. `use-suricata.sh`로 경보 파일을 연결한 기기에서는 `hyeongi-ids` 대신 이 서비스가 앱과 `hyeongi services`·`hyeongi stats`에 표시됩니다. `hyeongi stop`과 실습 모드는 이 서비스를 멈추지 않습니다 | 배포판 패키지 |
 | `hyeongi-xdp` | XDP 프로그램 부착 (`backend: xdp`일 때만) | `install-xdp.sh` |
 
 ## 설치
@@ -74,12 +74,12 @@ sudo hyeongi resume
 `hyeongid`는 설정 파일의 `ids:` 항목에 적힌 경보 파일을 읽습니다. Snort 3의 `alert_json`과
 Suricata의 `eve.json`을 모두 읽으며, 줄마다 형식을 자동으로 구분합니다.
 
-`install-snort.sh`는 HYEONGI가 Snort 3를 직접 실행하도록 설정합니다.
+`install-snort.sh`는 Pyraspis가 Snort 3를 직접 실행하도록 설정합니다.
 
 - `snort`와 기본 `snort.lua`를 찾습니다(`--base 경로`로 지정 가능). 기본 `snort.lua`는
   수정하지 않습니다.
 - `/etc/hyeongi/snort/hyeongi.lua`를 만듭니다. 이 파일은 기본 설정을 불러온 뒤 JSON 경보,
-  `port_scan` 검사기와 내장 규칙, HYEONGI의 `local.rules`(`--community`를 주면 Snort 3
+  `port_scan` 검사기와 내장 규칙, Pyraspis의 `local.rules`(`--community`를 주면 Snort 3
   커뮤니티 규칙까지)를 더합니다.
 - `snort -T`로 검증한 뒤에만 서비스를 켭니다. 사용 중인 Snort가 `port_scan` 설정을 거부하면
   그 부분을 빼고 다시 검증합니다.
@@ -123,7 +123,7 @@ sudo bash packaging/install-xdp.sh --revert             # nftables로 되돌리�
 
 - `hyeongi/bpf/hyeongi_xdp.c`를 clang으로 컴파일하고 `bpftool prog load ... pinmaps`로
   읽어 들입니다. 맵은 `/sys/fs/bpf/hyeongi`에 고정되고, 프로그램은 `bpftool net attach`로
-  인터페이스에 붙습니다. 이 부착은 HYEONGI 프로세스와 관계없이 커널에 남으며, 부팅 시
+  인터페이스에 붙습니다. 이 부착은 Pyraspis 프로세스와 관계없이 커널에 남으며, 부팅 시
   `hyeongi-xdp`가 다시 붙입니다.
 - 인터페이스가 없어졌다가 다시 생기면 맵은 남고 부착만 사라집니다. `hyeongid`가 1분마다
   확인해 다시 붙이며(3.0.0rc43부터), 붙이지 못한 동안에는 차단을 `[BLOCK]`으로 기록하지
@@ -182,7 +182,7 @@ triage:
 - 두 명령은 Ollama가 이미 켜져 있어도 **항상** 실행됩니다. 다른 프로그램이 켜 둔 Ollama는 그
   프로그램이 검토 도중에 끌 수 있기 때문입니다. 그래서 Ollama 서비스 자체를 켜고 끄는 명령을 넣으면
   안 됩니다. 같은 Ollama를 쓰는 다른 프로그램의 작업을 끊게 됩니다.
-- 넣을 것은 "HYEONGI가 쓰는 중"이라는 표시 유닛입니다. Ollama 서비스에 `StopWhenUnneeded=yes`를 주고,
+- 넣을 것은 "Pyraspis가 쓰는 중"이라는 표시 유닛입니다. Ollama 서비스에 `StopWhenUnneeded=yes`를 주고,
   쓰는 프로그램마다 `Requires=`와 `After=`로 그 서비스를 요구하는 유닛(위 예의
   `ollama-hold@이름.service`)을 켜고 끄면, 표시가 하나도 남지 않았을 때만 systemd가 Ollama를 끕니다.
 - `hyeongid`는 관리자 권한으로 돌고 Ollama는 보통 사용자 서비스이므로, 명령에 `--user -M 사용자@`를
@@ -192,14 +192,14 @@ triage:
 
 ## firewalld, ufw와의 관계
 
-HYEONGI는 firewalld나 ufw의 규칙을 건드리지 않습니다. 모든 규칙은 별도의 nftables 테이블
+Pyraspis는 firewalld나 ufw의 규칙을 건드리지 않습니다. 모든 규칙은 별도의 nftables 테이블
 `ip hyeongi`(IPv4)과 `ip6 hyeongi`(IPv6)에 있으며, 두 테이블의 입력 체인은 우선순위 -150에
 붙어 일반 필터 규칙(우선순위 0)보다 먼저 실행됩니다.
 
 - nftables는 하나의 훅에 붙은 모든 체인을 평가합니다. 어느 체인이든 drop은 최종 결정이며,
   다른 테이블의 accept가 이를 뒤집지 못합니다. 따라서 차단된 IP는 firewalld 설정과 관계없이
   차단됩니다.
-- HYEONGI는 차단만 하고 허용 규칙은 만들지 않으므로 기존 방화벽 정책을 약하게 만들지
+- Pyraspis는 차단만 하고 허용 규칙은 만들지 않으므로 기존 방화벽 정책을 약하게 만들지
   않습니다.
 
 직접 확인하는 방법입니다(테이블 이름은 firewalld 버전에 따라 다릅니다).

@@ -1,4 +1,6 @@
-"""HYEONGI desktop app (Linux and Windows).
+"""Pyraspis desktop app (Linux and Windows). The project was called HYEONGI until
+3.0.0rc74: commands, services and paths still carry that name.
+
 
 Shows what hyeongid is doing (status.json, readable without root) and offers
 the everyday actions as buttons. Anything that changes the system goes through
@@ -330,7 +332,7 @@ HERO_SUB = {
 class App(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("HYEONGI")
+        self.setWindowTitle("Pyraspis")
         self.setWindowIcon(QIcon(ICON))
         self.resize(1080, 880)
         self.s = None
@@ -344,7 +346,7 @@ class App(QMainWindow):
         # header
         head = QHBoxLayout(); head.setSpacing(0)
         logo = QLabel(); logo.setPixmap(QIcon(ICON).pixmap(QSize(30, 30)))
-        name = QLabel("HYEONGI"); name.setObjectName("brand")
+        name = QLabel("Pyraspis"); name.setObjectName("brand")
         nf = ui_font(15, QFont.Weight.Bold); nf.setLetterSpacing(QFont.PercentageSpacing, 104)
         name.setFont(nf)
         self.version = QLabel(""); self.version.setObjectName("versionTag"); self.version.setFont(mono(8.5))
@@ -376,7 +378,7 @@ class App(QMainWindow):
     def _status_tab(self):
         w = QWidget(); g = QGridLayout(w); g.setContentsMargins(0, 16, 0, 0); g.setSpacing(14)
 
-        # hero: what HYEONGI is doing right now, in one headline
+        # hero: what Pyraspis is doing right now, in one headline
         self.hero = QFrame(); self.hero.setObjectName("hero")
         hl = QHBoxLayout(self.hero); hl.setContentsMargins(24, 18, 24, 18); hl.setSpacing(18)
         mark = QLabel(); mark.setPixmap(QIcon(ICON).pixmap(QSize(56, 56)))
@@ -413,12 +415,12 @@ class App(QMainWindow):
         brow = QHBoxLayout(); brow.setSpacing(8)
         self.b_power = QPushButton("전체 중단")
         self.b_power.clicked.connect(self.toggle_power)
-        self.b_power.setToolTip(tip("HYEONGI의 서비스를 모두 멈추거나 다시 켭니다. 이미 차단된 IP는 그대로 남습니다."))
+        self.b_power.setToolTip(tip("Pyraspis의 서비스를 모두 멈추거나 다시 켭니다. 이미 차단된 IP는 그대로 남습니다."))
         b = QPushButton("hyeongid 다시 시작"); b.clicked.connect(lambda: self.ctl(["restart"]))
         b.setToolTip(tip("설정 파일을 고친 뒤 누르면 새 설정으로 다시 시작합니다."))
         self.b_practice = QPushButton("실습 모드 시작")
         self.b_practice.clicked.connect(self.toggle_practice)
-        self.b_practice.setToolTip(tip("공격 실습 동안 HYEONGI를 완전히 멈춥니다. 끝낼 때 학습 데이터가 깨끗한지 점검합니다."))
+        self.b_practice.setToolTip(tip("공격 실습 동안 Pyraspis를 완전히 멈춥니다. 끝낼 때 학습 데이터가 깨끗한지 점검합니다."))
         self.b_record = QPushButton("실습 데이터 모으기")
         self.b_record.clicked.connect(self.toggle_record)
         self.b_record.setToolTip(tip("실습망의 공격을 공격 데이터로 녹화합니다 (패킷 헤더만). 공격 한 종류마다 따로 모으세요."))
@@ -597,7 +599,7 @@ class App(QMainWindow):
         self.b_record.setObjectName("danger" if rec else "")
         self.b_record.style().unpolish(self.b_record); self.b_record.style().polish(self.b_record)
         self.l_practice.setText(
-            f"실습 모드: {ps['start']}부터 HYEONGI 전체 중단 중 ({ps.get('memo') or '메모 없음'}"
+            f"실습 모드: {ps['start']}부터 Pyraspis 전체 중단 중 ({ps.get('memo') or '메모 없음'}"
             + (f", 대상 {', '.join(ps['targets'])}" if ps.get("targets") else "") + "). "
             "학습 데이터 수집도 멈춰 있고, 위 카드의 수치는 중단 전 마지막 값입니다."
             + (" IDS(suricata)는 일부러 계속 돌고, 이 구간의 경보는 LLM 검토에서 빠집니다."
@@ -633,7 +635,7 @@ class App(QMainWindow):
             s = status.read()
         except FileNotFoundError:
             self._services_ui(status.live_services())
-            self._warn("실습 모드라 HYEONGI가 멈춰 있습니다." if ps else
+            self._warn("실습 모드라 Pyraspis가 멈춰 있습니다." if ps else
                        f"상태 파일({status.PATH})이 없습니다. hyeongid가 실행 중인지 확인하세요."
                        + ("" if WINDOWS else "  →  systemctl status hyeongid"))
             return
@@ -643,8 +645,8 @@ class App(QMainWindow):
         self.s = s
         age = time.time() - s["written"]
         running = self._services_ui(status.live_services(s))
-        self._warn("실습 모드라 HYEONGI가 멈춰 있습니다. 끝나면 '실습 모드 종료'를 누르세요." if ps else
-                   "HYEONGI가 멈춰 있습니다 (hyeongid 중단). 아래 수치와 목록은 멈추기 전 마지막 "
+        self._warn("실습 모드라 Pyraspis가 멈춰 있습니다. 끝나면 '실습 모드 종료'를 누르세요." if ps else
+                   "Pyraspis가 멈춰 있습니다 (hyeongid 중단). 아래 수치와 목록은 멈추기 전 마지막 "
                    "값입니다. 다시 켜려면 '전체 가동'을 누르세요." if not running else
                    "" if age < 60 else
                    f"상태가 {int(age // 60)}분 동안 갱신되지 않았습니다. hyeongid가 멈췄을 수 있습니다.")
@@ -774,7 +776,7 @@ class App(QMainWindow):
     def selected_ip(self):
         rows = self.t_flag.selectionModel().selectedRows()
         if not rows:
-            QMessageBox.information(self, "HYEONGI", "먼저 표에서 IP를 하나 고르세요.")
+            QMessageBox.information(self, "Pyraspis", "먼저 표에서 IP를 하나 고르세요.")
             return None
         return self.t_flag.item(rows[0].row(), 0).text()
 
@@ -818,8 +820,8 @@ class App(QMainWindow):
     def toggle_power(self):
         running = self.b_power.text() == "전체 중단"
         if running:
-            r = QMessageBox.question(self, "HYEONGI",
-                                     "HYEONGI를 전체 중단할까요?\n탐지와 차단이 멈춥니다. "
+            r = QMessageBox.question(self, "Pyraspis",
+                                     "Pyraspis를 전체 중단할까요?\n탐지와 차단이 멈춥니다. "
                                      "이미 차단된 IP는 그대로 유지됩니다.")
             if r != QMessageBox.Yes:
                 return
@@ -833,7 +835,7 @@ class App(QMainWindow):
             self.ctl(["practice", "end"], "재가동하고 학습 데이터를 점검하는 중…")
             return
         memo, ok = QInputDialog.getText(
-            self, "실습 모드", "HYEONGI를 완전히 멈춥니다 (탐지·차단·학습 데이터 수집 모두).\n"
+            self, "실습 모드", "Pyraspis를 완전히 멈춥니다 (탐지·차단·학습 데이터 수집 모두).\n"
             "실습이 끝나면 같은 버튼으로 재가동하고 학습 데이터가 깨끗한지 점검합니다.\n\n"
             "메모 (예: HW6 meta2 웹 공격):")
         if not ok:
@@ -846,7 +848,7 @@ class App(QMainWindow):
         args = ["practice", "start"]
         for t in [x.strip() for x in target.replace(" ", ",").split(",") if x.strip()]:
             args += ["--target", t]
-        self.ctl(args + memo.split()[:8], "HYEONGI를 멈추는 중…")
+        self.ctl(args + memo.split()[:8], "Pyraspis를 멈추는 중…")
 
     def toggle_record(self):
         """Record the practice as attack data (hyeongi practice record): asks for
@@ -870,7 +872,7 @@ class App(QMainWindow):
             QMessageBox.warning(self, "실습 데이터 모으기", "이름에는 영문, 숫자, '.', '_', '-'만 쓸 수 있습니다 (40자 이내).")
             return
         iface, ok = QInputDialog.getItem(
-            self, "실습 데이터 모으기", "실습망 인터페이스 (HYEONGI가 평소 지켜보는 인터페이스는 목록에 없습니다):",
+            self, "실습 데이터 모으기", "실습망 인터페이스 (Pyraspis가 평소 지켜보는 인터페이스는 목록에 없습니다):",
             ifaces, 0, False)
         if not ok:
             return
@@ -900,7 +902,7 @@ class App(QMainWindow):
 
     def ctl(self, args, busy="처리 중…"):
         if self.proc is not None:
-            QMessageBox.information(self, "HYEONGI", "앞의 작업이 아직 끝나지 않았습니다.")
+            QMessageBox.information(self, "Pyraspis", "앞의 작업이 아직 끝나지 않았습니다.")
             return
         if WINDOWS:
             prog, argv = sys.executable, ["-m", "hyeongi.ctl"] + args
@@ -909,7 +911,7 @@ class App(QMainWindow):
             if not os.path.exists(launcher):
                 launcher = os.path.join(ROOT, "bin", "hyeongi")
             if not shutil.which("pkexec"):
-                QMessageBox.warning(self, "HYEONGI", "pkexec이 없어 권한을 얻을 수 없습니다 (polkit 설치 필요).")
+                QMessageBox.warning(self, "Pyraspis", "pkexec이 없어 권한을 얻을 수 없습니다 (polkit 설치 필요).")
                 return
             prog, argv = "pkexec", [launcher, "ctl"] + args
         self.msg.setText(busy)
@@ -935,13 +937,13 @@ class App(QMainWindow):
             self.msg.setText("취소됨 (권한 요청을 닫았거나 인증에 실패했습니다)")
         else:
             self.msg.setText("실패")
-            QMessageBox.warning(self, "HYEONGI", f"작업이 실패했습니다 (코드 {code}).\n\n{out[-1500:]}")
+            QMessageBox.warning(self, "Pyraspis", f"작업이 실패했습니다 (코드 {code}).\n\n{out[-1500:]}")
         self.refresh()
 
 
 def main():
     app = QApplication(sys.argv)
-    app.setApplicationName("HYEONGI")
+    app.setApplicationName("HYEONGI")     # the name until 3.0.0rc74; kept, as the window class comes from it
     app.setDesktopFileName("hyeongi")
     app.setStyle(Style("Fusion"))         # same base look on Linux and Windows; QSS paints over it
     pal = app.palette()
