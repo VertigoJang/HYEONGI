@@ -2,6 +2,19 @@
 
 ## 3.0.0 (in testing)
 
+**New icon**
+- rc73: the icon is three hoplites behind their shields (a phalanx), the middle shield
+  carrying an H with circuit pads; it replaces the shield with the red H.
+  - `assets/hyeongi.svg` is the drawing as it was made (64x64, no background, usable on
+    light and dark). The app window, its headline and the Linux desktop entry use it.
+  - `assets/make_icons.py` (new) renders the two files that are not text from it:
+    `hyeongi-256.png` (README, desktop entry) and `hyeongi.ico` (Windows shortcuts; 16 to
+    256 px as PNG entries, 76 kB where the old one was 361 kB). Run it after changing
+    the SVG. It needs PySide6, which the app needs anyway.
+  - After updating: `bash packaging/install-desktop.sh` again to refresh the icon in the
+    application menu.
+  - Tests: 2 more (250; 240 passed, 10 skipped where PySide6 is not installed).
+
 **Ollama only while a review needs it**
 - rc72: the LLM review can start Ollama before it asks the model and stop it afterwards,
   for a computer where Ollama is not left running.
