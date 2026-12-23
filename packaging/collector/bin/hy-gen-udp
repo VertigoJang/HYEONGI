@@ -1,0 +1,29 @@
+"""HYEONGI benign traffic target: answers UDP datagrams on port 8053 with as
+many random bytes as the first two bytes ask for (16 to 1200), like a small
+query service or the far end of a voice call. Only the home network, Tailscale
+and this host get an answer, at most 400 answers a second in all."""
+import ipaddress, os, socket, struct, time
+
+PORT = int(os.environ.get("HY_GEN_UDP_PORT", "8053"))
+ALLOW = [ipaddress.ip_network(n) for n in
+         os.environ.get("HY_GEN_ALLOW", "192.0.2.0/24,100.64.0.0/10,127.0.0.0/8").split(",")]
+RATE = 400.0
+
+s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+s.bind(("0.0.0.0", PORT))
+tokens, last = RATE, time.monotonic()
+while True:
+    data, addr = s.recvfrom(2048)
+    try:
+        ip = ipaddress.ip_address(addr[0])
+    except ValueError:
+        continue
+    if len(data) < 2 or not any(ip in n for n in ALLOW):
+        continue
+    now = time.monotonic()
+    tokens, last = min(RATE, tokens + (now - last) * RATE), now
+    if tokens < 1:
+        continue
+    tokens -= 1
+    want = max(16, min(1200, struct.unpack(">H", data[:2])[0]))
+    s.sendto(os.urandom(want), addr)

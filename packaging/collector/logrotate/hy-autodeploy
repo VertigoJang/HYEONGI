@@ -1,0 +1,7 @@
+/var/log/hy-autodeploy.log {
+    size 1M
+    rotate 3
+    missingok
+    notifempty
+    compress
+}

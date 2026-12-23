@@ -1,0 +1,15 @@
+[Unit]
+Description=Pyraspis: count what yesterday's flow log holds (hyeongi quality)
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/hyeongi-debian/projects/hyeongi
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 -m hyeongi.quality --write --yesterday
+Nice=19
+IOSchedulingClass=idle
+CPUQuota=50%
+MemoryMax=300M
+TimeoutStartSec=15min
+StandardOutput=append:/var/log/hy-quality.log
+StandardError=append:/var/log/hy-quality.log

@@ -1,0 +1,16 @@
+set -u
+LOG=/var/log/hy-suricata-update.log
+R=/var/lib/suricata/rules/suricata.rules
+say() { echo "$(date '+%F %T') $*" >> "$LOG"; }
+before=$(sha256sum "$R" 2>/dev/null | cut -d" " -f1)
+out=$(suricata-update --no-reload 2>&1); rc=$?
+after=$(sha256sum "$R" 2>/dev/null | cut -d" " -f1)
+if [ $rc -ne 0 ]; then say "FAILED (exit $rc): $(echo "$out" | grep -i "error" | tail -n 1)"; exit 1; fi
+[ "$before" = "$after" ] && exit 0
+pid=$(systemctl show -p MainPID --value suricata)
+if [ "${pid:-0}" -gt 1 ] && ps -o args= -p "$pid" | grep -q suricata; then
+  kill -USR2 "$pid"
+  say "rules updated ($(echo "$out" | grep -o "total: .*" | tail -n 1)); reload signalled to suricata (pid $pid)"
+else
+  say "rules updated, but suricata is not running: nothing to reload"
+fi

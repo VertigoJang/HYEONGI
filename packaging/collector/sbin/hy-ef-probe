@@ -1,0 +1,24 @@
+#!/bin/sh
+# HYEONGI mini PC: does traffic marked EF (TOS 0xb8) still get out?
+# On 2026-12-13 and 12-16 packets this host sent with that mark stopped being
+# delivered while unmarked ones went through, until a reboot. This only logs:
+# a line when the state changes, and a line every run in which the marked ping
+# fails while the plain one works. Log: /var/log/hy-ef-probe.log
+GW=$(ip -4 route show default | awk "{print \$3; exit}")
+[ -n "$GW" ] || exit 0
+LOG=/var/log/hy-ef-probe.log
+STATE=/run/hy-ef-probe.state
+plain=fail
+ef=fail
+ping -c 2 -W 2 -q "$GW" >/dev/null 2>&1 && plain=ok
+ping -c 3 -W 2 -q -Q 0xb8 "$GW" >/dev/null 2>&1 && ef=ok
+now="$plain/$ef"
+last=$(cat "$STATE" 2>/dev/null)
+if [ "$now" != "$last" ]; then
+  echo "$(date "+%F %T") plain=$plain ef=$ef (was ${last:-unknown})" >> "$LOG"
+  echo "$now" > "$STATE"
+fi
+if [ "$plain" = ok ] && [ "$ef" = fail ]; then
+  echo "$(date "+%F %T") EF-marked ping fails while the plain ping works" >> "$LOG"
+fi
+exit 0

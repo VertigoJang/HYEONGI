@@ -1,0 +1,7 @@
+[Unit]
+Description=HYEONGI mini PC: reconnect Wi-Fi when the gateway is unreachable
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /usr/local/sbin/hy-wifi-watchdog

@@ -1,0 +1,8 @@
+[Unit]
+Description=HYEONGI: fetch a new rc, test it, deploy it
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /usr/local/sbin/hy-autodeploy
+Nice=10

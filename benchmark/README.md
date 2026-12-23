@@ -38,3 +38,14 @@ Override sizes, e.g. a quick smoke run:
 - `udpflood` is a trivial UDP load generator for **isolated lab networks only**.
 - XDP runs in generic (skb) mode on veth; native-mode numbers require a
   physical NIC with an XDP-capable driver.
+
+## Blocklist update cost
+
+`update_bench.sh` measures, per layer and blocklist size, the bulk load of N entries
+and single adds and deletes on top of them, in a throw-away network namespace (the
+eBPF map without an attached program). `update_summary.py` summarises the results.
+
+```bash
+sudo ./update_bench.sh 3 200
+python3 update_summary.py --plot
+```

@@ -1,0 +1,8 @@
+[Unit]
+Description=HYEONGI: fetch new Suricata rules, test them, tell Suricata to reload
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /usr/local/sbin/hy-suricata-update
+Nice=10

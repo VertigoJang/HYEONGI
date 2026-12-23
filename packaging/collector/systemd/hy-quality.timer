@@ -1,0 +1,10 @@
+[Unit]
+Description=Pyraspis: nightly hyeongi quality
+
+[Timer]
+OnCalendar=*-*-* 00:25:00
+RandomizedDelaySec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

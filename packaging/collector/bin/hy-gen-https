@@ -1,0 +1,38 @@
+"""HYEONGI benign traffic target: the files of /srv/hy-gen over TLS (port 8443).
+The TLS handshake runs in the connection's own thread, so a slow client holds
+up nobody. Certificate and key come from systemd credentials (cert, key)."""
+import functools, http.server, os, ssl
+
+D = os.environ.get("HY_GEN_DIR", "/srv/hy-gen")
+PORT = int(os.environ.get("HY_GEN_TLS_PORT", "8443"))
+C = os.environ["CREDENTIALS_DIRECTORY"]
+CTX = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+CTX.load_cert_chain(os.path.join(C, "cert"), os.path.join(C, "key"))
+
+
+class Handler(http.server.SimpleHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+
+class Server(http.server.ThreadingHTTPServer):
+    daemon_threads = True
+
+    def finish_request(self, request, client_address):
+        request.settimeout(30)
+        try:
+            tls = CTX.wrap_socket(request, server_side=True)
+        except (ssl.SSLError, OSError):
+            return
+        try:
+            tls.settimeout(300)
+            super().finish_request(tls, client_address)
+        except (ssl.SSLError, OSError):
+            pass
+        finally:
+            try:
+                tls.close()
+            except OSError:
+                pass
+
+
+Server(("0.0.0.0", PORT), functools.partial(Handler, directory=D)).serve_forever()

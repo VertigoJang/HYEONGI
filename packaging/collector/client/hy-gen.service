@@ -1,0 +1,12 @@
+[Unit]
+Description=HYEONGI benign traffic generator (laptop to mini PC)
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 %h/.local/bin/hy-gen.py
+Restart=always
+RestartSec=60
+Nice=10
+
+[Install]
+WantedBy=default.target

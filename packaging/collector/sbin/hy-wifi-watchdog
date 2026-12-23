@@ -1,0 +1,9 @@
+W=$(ip -br link | awk '$1 ~ /^wl/ {print $1; exit}')
+GW=$(ip -4 route show default | awk '{print $3; exit}')
+[ -n "$GW" ] && ping -c 3 -W 3 "$GW" >/dev/null 2>&1 && exit 0
+logger -t hy-wifi-watchdog "gateway ${GW:-none} unreachable, reconnecting wifi"
+[ -n "$W" ] || exit 1
+ifdown "$W" >/dev/null 2>&1; sleep 2; ifup "$W" >/dev/null 2>&1
+iw dev "$W" set power_save off 2>/dev/null
+sleep 15; GW=$(ip -4 route show default | awk '{print $3; exit}')
+if [ -n "$GW" ] && ping -c 3 -W 3 "$GW" >/dev/null 2>&1; then logger -t hy-wifi-watchdog "reconnected"; else logger -t hy-wifi-watchdog "still unreachable"; fi

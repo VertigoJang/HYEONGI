@@ -2,6 +2,17 @@
 
 ## 3.0.0 (in testing)
 
+**What runs beside the daemon is in the repository**
+- rc79: the timers and scripts of the collecting host, the laptop's generator of benign
+  connections and two benchmark scripts each existed on one machine only.
+  - `packaging/collector/`: reference copies (automatic deploy, Suricata rule update,
+    nightly quality count, EF probe, Wi-Fi watchdog, the three traffic targets, the
+    generator) with example addresses and no certificate, key or notification setting.
+    The install scripts install nothing of it.
+  - `benchmark/update_bench.sh`, `update_summary.py`: what updating a blocklist costs
+    per enforcement layer (bulk load, single add and delete).
+  - Nothing that runs has changed. Tests: 3 more (273).
+
 **The icon in a hoplite's colours**
 - rc78: the drawing of rc73 is unchanged; its colours are now those the sources give.
   Helmets and shields are bronze, drawn matte with no highlights (Alcaeus fr. 140 Voigt: a house gleaming with

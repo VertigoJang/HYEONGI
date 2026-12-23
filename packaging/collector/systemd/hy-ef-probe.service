@@ -1,0 +1,7 @@
+[Unit]
+Description=HYEONGI mini PC: check that EF-marked traffic still gets out (logs only)
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/hy-ef-probe

@@ -1,0 +1,20 @@
+[Unit]
+Description=HYEONGI benign traffic target (static files over TLS on 8443)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 /usr/local/bin/hy-gen-https
+LoadCredential=cert:/etc/hy-gen/tls.crt
+LoadCredential=key:/etc/hy-gen/tls.key
+DynamicUser=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+MemoryMax=128M
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

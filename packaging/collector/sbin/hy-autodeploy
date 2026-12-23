@@ -1,0 +1,39 @@
+set -u
+LIVE=${HY_LIVE:-/home/hyeongi-debian/projects/hyeongi}
+CI=${HY_CI:-/home/hyeongi-debian/hy-ci/hyeongi}
+RUNAS=${HY_USER-hyeongi-debian}
+STATE=${HY_STATE:-/var/lib/hy-autodeploy}
+LOG=${HY_LOG:-/var/log/hy-autodeploy.log}
+HOLD=${HY_HOLD:-/etc/hy-autodeploy.hold}
+WAIT=${HY_WAIT:-15}
+UHOME=$([ -n "$RUNAS" ] && getent passwd "$RUNAS" | cut -d: -f6)
+as() { if [ -n "$RUNAS" ]; then runuser -u "$RUNAS" -- env HOME="$UHOME" USER="$RUNAS" LOGNAME="$RUNAS" "$@"; else "$@"; fi; }
+say() { echo "$(date '+%F %T') $*" >> "$LOG"; }
+once() { key=$1; shift; [ "$(cat "$STATE/said" 2>/dev/null)" = "$key" ] && return; echo "$key" > "$STATE/said"; say "$@"; }
+ver() { as git -C "$LIVE" show "$1:hyeongi/__init__.py" 2>/dev/null | sed -n 's/^__version__ *= *"\(.*\)"/\1/p'; }
+mkdir -p "$STATE"
+exec 9> "$STATE/lock"; flock -n 9 || exit 0
+[ -e "$HOLD" ] && { once hold "held: $HOLD exists, nothing is fetched"; exit 0; }
+hyeongi practice status --exit-code > /dev/null 2>&1; p=$?
+[ $p -ne 0 ] && { once "practice$p" "practice mode is on or cannot be told (exit $p): waiting"; exit 0; }
+as git -C "$LIVE" fetch -q origin main 2>/dev/null || { once nofetch "fetch failed (no network?)"; exit 0; }
+cur=$(as git -C "$LIVE" rev-parse HEAD); new=$(as git -C "$LIVE" rev-parse origin/main)
+[ "$cur" = "$new" ] && { rm -f "$STATE/said"; exit 0; }
+[ "$(cat "$STATE/failed" 2>/dev/null)" = "$new" ] && exit 0
+old=$(ver "$cur"); want=$(ver "$new"); short=$(echo "$new" | cut -c1-7)
+if [ -n "$(as git -C "$LIVE" status --porcelain)" ]; then once "dirty$new" "$want ($short) is on GitHub but $LIVE has local changes: not touched"; exit 0; fi
+as git -C "$LIVE" merge-base --is-ancestor "$cur" "$new" || { once "noff$new" "$want ($short) does not continue what runs here ($old): not touched"; exit 0; }
+[ -d "$CI/.git" ] || { as mkdir -p "$(dirname "$CI")"; as git clone -q "$LIVE" "$CI" || { say "cannot create $CI"; exit 1; }; }
+as git -C "$CI" fetch -q "$LIVE" "+refs/remotes/origin/main:refs/heads/candidate" && as git -C "$CI" checkout -q -f --detach "$new" && as git -C "$CI" clean -fdxq || { say "cannot prepare $CI for $short"; exit 1; }
+out=$(cd "$CI" && as timeout 900 python3 -m pytest -q -p no:cacheprovider 2>&1); rc=$?
+last=$(echo "$out" | tail -n 1)
+if [ $rc -ne 0 ]; then
+  echo "$new" > "$STATE/failed"; echo "$out" | tail -n 40 > "$STATE/last-failure.txt"
+  say "TESTS FAILED for $want ($short): $last -> not deployed, $old keeps running (details: $STATE/last-failure.txt)"; exit 0
+fi
+as git -C "$LIVE" merge -q --ff-only "$new" || { say "cannot fast-forward $LIVE to $short"; exit 1; }
+systemctl restart hyeongid; sleep "$WAIT"
+if [ "$(systemctl is-active hyeongid)" = active ]; then say "deployed $old -> $want ($short), tests: $last"; rm -f "$STATE/said"; exit 0; fi
+as git -C "$LIVE" reset -q --hard "$cur"; systemctl restart hyeongid; sleep "$WAIT"
+echo "$new" > "$STATE/failed"
+say "ROLLED BACK: hyeongid did not stay up on $want ($short); back on $old, hyeongid is now $(systemctl is-active hyeongid)"
